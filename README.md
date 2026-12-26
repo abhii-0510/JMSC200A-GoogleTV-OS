@@ -2,8 +2,6 @@
 
 Complete end-to-end guide, systemless **Material 3 Expressive (`Franklin OS / Nuvio`-inspired)** firmware customization, 60 FPS boot animation, Google Cast / Miracast latency & discovery fixes, and Magisk modules for the **Jio Set-Top Box (`JMSC200A` / Amlogic `G12A` / Android 11)**.
 
-> **Companion Launcher:** Pairs with [CleanYourTV-Franklin](https://github.com/abhii-0510/CleanYourTV-Franklin), moving core system features (Quick Settings, Recents, Display Resolution switcher, Screensaver, and M3E theme tokens) out of the launcher and directly into the firmware layer.
-
 ---
 
 ## Complete Installation Flow (Bootloader Unlock -> Android TV OS -> Franklin Firmware & Magisk)
