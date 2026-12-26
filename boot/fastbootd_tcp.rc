@@ -1,0 +1,16 @@
+# --- fastbootd over Ethernet (added for USB-less flashing) ---
+on init
+    setprop fastbootd.protocol tcp
+
+service eth_fastboot /system/bin/ifconfig eth0 {{IP}} netmask {{NETMASK}} up
+    oneshot
+    disabled
+    user root
+    group root
+    seclabel u:r:recovery:s0
+
+on boot
+    start eth_fastboot
+
+on property:sys.usb.config=fastboot
+    start eth_fastboot
