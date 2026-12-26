@@ -5,27 +5,26 @@ WCLI="/vendor/bin/wpa_cli"
 BOOST_ACTIVE=0
 TICK=0
 
-# Ensure clean non-boost defaults at daemon start
+# Ensure clean non-boost defaults at daemon start (note: tpt_mode=1 enables scan_deny in rtl88x2es, so keep tpt_mode=0 when idle)
+echo 0 > /proc/net/rtl88x2es/wlan0/tpt_mode 2>/dev/null
 echo 0 > /proc/net/rtl88x2es/wlan0/scan_deny 2>/dev/null
 echo 0 > /proc/net/rtl88x2es/wlan0/en_fwps 2>/dev/null
-echo 1 > /proc/net/rtl88x2es/wlan0/tpt_mode 2>/dev/null
 echo schedutil > /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null
 
 while true; do
-    # Periodically re-enforce wlan0 zero power_save & throughput mode so mDNS/Cast discovery stays instant
+    # Periodically re-enforce wlan0 zero power_save so mDNS/Cast discovery stays instant without blocking P2P scans
     TICK=$((TICK + 1))
     if [ $((TICK % 5)) -eq 1 ]; then
         iw dev wlan0 set power_save off >/dev/null 2>&1
         echo 0 > /proc/net/rtl88x2es/wlan0/en_fwps 2>/dev/null
-        echo 1 > /proc/net/rtl88x2es/wlan0/tpt_mode 2>/dev/null
     fi
 
-    # Active Miracast session: enable Cast Boost (disable background Wi-Fi scans + lock CPU performance) and do NOT touch wpa_cli
+    # Active Miracast session: enable Cast Boost (tpt_mode + scan_deny + performance governor) and do NOT touch wpa_cli
     if ip link show 2>/dev/null | grep -q 'p2p-p2p0'; then
         if [ "$BOOST_ACTIVE" -eq 0 ]; then
             BOOST_ACTIVE=1
-            echo 1 > /proc/net/rtl88x2es/wlan0/scan_deny 2>/dev/null
             echo 1 > /proc/net/rtl88x2es/wlan0/tpt_mode 2>/dev/null
+            echo 1 > /proc/net/rtl88x2es/wlan0/scan_deny 2>/dev/null
             echo performance > /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null
             iw dev wlan0 set power_save off >/dev/null 2>&1
         fi
@@ -33,6 +32,7 @@ while true; do
         continue
     elif [ "$BOOST_ACTIVE" -eq 1 ]; then
         BOOST_ACTIVE=0
+        echo 0 > /proc/net/rtl88x2es/wlan0/tpt_mode 2>/dev/null
         echo 0 > /proc/net/rtl88x2es/wlan0/scan_deny 2>/dev/null
         echo schedutil > /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null
     fi

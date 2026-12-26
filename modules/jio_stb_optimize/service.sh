@@ -77,8 +77,9 @@ while [ $i -lt 5 ]; do
     i=$((i + 1))
 done
 
-# Cast/Miracast low-latency Wi-Fi QoS & multicast tuning
-echo 1 > /proc/net/rtl88x2es/wlan0/tpt_mode 2>/dev/null
+# Cast/Miracast low-latency Wi-Fi QoS & multicast tuning (keep tpt_mode=0 when idle so scan_deny stays disabled for P2P discovery)
+echo 0 > /proc/net/rtl88x2es/wlan0/tpt_mode 2>/dev/null
+echo 0 > /proc/net/rtl88x2es/wlan0/scan_deny 2>/dev/null
 echo 1 > /sys/module/8822es/parameters/rtw_qos_opt_enable 2>/dev/null
 sysctl -w net.ipv4.igmp_max_memberships=64 >/dev/null 2>&1
 sysctl -w net.core.optmem_max=65536 >/dev/null 2>&1

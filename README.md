@@ -43,8 +43,8 @@ Ready-to-flash ZIPs for every module are attached under **[GitHub Releases](http
 ## Cast & Miracast Discovery / Lag Fixes (`jio_stb_optimize`)
 
 1. **SELinux `wpa_cli` Fix**: Allows `hal_wifi_supplicant_default` to reply to `magisk`-context `unix_dgram_socket` (`sendto`, `write`) via both `sepolicy.rule` and `magiskpolicy --live`, preventing 10s `wpa_cli` timeouts that starved `wpa_supplicant`.
-2. **Realtek `rtl88x2es` Low-Latency Tuning**: Periodically enforces `wlan0 power_save off`, `en_fwps=0`, `tpt_mode=1`, `rtw_qos_opt_enable=1`, `net.ipv4.igmp_max_memberships=64`, and disables `cached_apps_freezer` + whitelists Cast/Miracast from Doze for instant mDNS/P2P discovery.
-3. **Active Miracast Cast Boost**: Detects `p2p-p2p0` group formation, enables `scan_deny=1` and `scaling_governor=performance` during active streaming (cleanly reverting to `scan_deny=0` and `schedutil` when idle or at daemon startup).
+2. **Realtek `rtl88x2es` Low-Latency Tuning**: Periodically enforces `wlan0 power_save off`, `en_fwps=0`, `rtw_qos_opt_enable=1`, `net.ipv4.igmp_max_memberships=64`, and disables `cached_apps_freezer` + whitelists Cast/Miracast from Doze for instant mDNS/P2P discovery.
+3. **Active Miracast Cast Boost**: Detects `p2p-p2p0` group formation, enables `tpt_mode=1` (`scan_deny=1`) and `scaling_governor=performance` during active streaming (cleanly reverting to `tpt_mode=0`, `scan_deny=0`, and `schedutil` when idle or at daemon startup so Wi-Fi/P2P discovery scans never stay blocked).
 
 ---
 
