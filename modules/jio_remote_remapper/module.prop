@@ -1,0 +1,6 @@
+id=jio_remote_remapper
+name=Jio STB Universal Remote Hotkey Remapper
+version=v1.0
+versionCode=100
+author=themayankraut
+description=[WebUI: http://localhost:8080] Dynamically remaps all remote buttons (YouTube, Prime, Hotstar, Netflix, Live TV, Mic) in real-time.

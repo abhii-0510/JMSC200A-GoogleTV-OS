@@ -1,0 +1,15 @@
+allow vold vold_block_device blk_file *
+allow vold sda_block_device blk_file *
+allow vold sda_block_device dir *
+allow vold fuse filesystem *
+allow vold fuseblk filesystem *
+allow vold fuseblk dir *
+allow vold fuseblk file *
+allow vold tmpfs dir *
+allow sgdisk vold_block_device blk_file *
+allow fsck_untrusted sysfs_dm dir { search getattr open read }
+allow fsck_untrusted vold_block_device blk_file *
+allow blkid_untrusted vold_block_device blk_file *
+allow kernel device blk_file { create unlink setattr getattr }
+
+allow hal_wifi_supplicant_default magisk unix_dgram_socket { sendto write }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="global_actions_grid_background">#FF202127</color>
+    <color name="global_actions_separated_background">#FF272930</color>
+    <color name="qs_background_dark">#FF191A1E</color>
+    <color name="qs_customize_background">#FF121316</color>
+    <color name="notification_material_background_color">#FF191A1E</color>
+    <color name="recents_tv_card_background_color">#FF202127</color>
+    <color name="recents_tv_card_title_text_color">#FFF5F6FA</color>
+</resources>

@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.jio.franklin.extras"
+    android:versionCode="1"
+    android:versionName="1.0-nuvio">
+
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="30" />
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.DEVICE_POWER" />
+    <uses-permission android:name="android.permission.REBOOT" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WRITE_DREAM_STATE" />
+    <uses-permission android:name="android.permission.READ_DREAM_STATE" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <uses-permission android:name="android.permission.FORCE_STOP_PACKAGES" />
+    <uses-permission android:name="android.permission.REAL_GET_TASKS" />
+    <uses-permission android:name="android.permission.REMOVE_TASKS" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <application
+        android:allowBackup="false"
+        android:label="Franklin System"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Franklin.Base">
+
+        <!-- Native Firmware Quick Settings Sheet -->
+        <activity
+            android:name=".QuickSettingsActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Quick Settings"
+            android:launchMode="singleTop"
+            android:screenOrientation="landscape"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Franklin.Overlay">
+            <intent-filter android:priority="100">
+                <action android:name="com.jio.franklin.action.OPEN_QUICK_SETTINGS" />
+                <action android:name="android.settings.QUICK_SETTINGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Native Firmware Display Resolution Selector -->
+        <activity
+            android:name=".DisplayResolutionActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:exported="true"
+            android:label="Display Resolution"
+            android:launchMode="singleTop"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.Franklin.Base">
+            <intent-filter android:priority="100">
+                <action android:name="com.jio.franklin.action.DISPLAY_RESOLUTION" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Native Firmware Recent Apps Switcher -->
+        <activity
+            android:name=".RecentsActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="Recent Apps"
+            android:launchMode="singleTop"
+            android:screenOrientation="landscape"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Franklin.Overlay">
+            <intent-filter android:priority="100">
+                <action android:name="com.jio.franklin.action.RECENT_APPS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Android OS Screen Saver Service (DreamService) -->
+        <service
+            android:name=".FranklinDreamService"
+            android:exported="true"
+            android:label="Franklin Clock (Nuvio)"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.dream"
+                android:resource="@xml/franklin_dream" />
+        </service>
+
+        <activity
+            android:name=".DreamSettingsActivity"
+            android:exported="true"
+            android:label="Franklin Screensaver"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.Franklin.Base" />
+
+        <activity
+            android:name=".StartDreamActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="com.jio.franklin.action.START_DREAM" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".LullabyReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

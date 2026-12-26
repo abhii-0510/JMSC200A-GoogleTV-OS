@@ -1,0 +1,20 @@
+# ==============================================================================
+# Jio STB Hi-Res Bluetooth Audio Configuration (Android 11 / Fluoride)
+# ==============================================================================
+
+# 1. Disable A2DP hardware DSP offload to force Android CPU Fluoride software encoder
+persist.bluetooth.a2dp_offload.disabled=true
+
+# 2. Force enable high-resolution vendor audio codecs
+persist.vendor.bt.a2dp.ldac=true
+persist.vendor.bt.a2dp.aac=true
+persist.vendor.bt.a2dp.aptx=true
+persist.vendor.bt.a2dp.aptxhd=true
+persist.bluetooth.ldac_abr=true
+
+# 3. Dynamic quality negotiation for optimal bitrate without forcing fixed 96k/24b
+persist.bluetooth.ldac.quality=auto
+
+# 4. Enlarge Bluetooth transmission ring buffers for jitter-free bandwidth
+persist.vendor.service.bt.buf_size=4096
+persist.service.bt.buf_size=4096

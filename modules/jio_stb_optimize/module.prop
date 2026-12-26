@@ -1,0 +1,6 @@
+id=jio_stb_optimize
+name=Jio STB RAM/ZRAM & Netflix Optimizer
+version=v1.0
+versionCode=100
+author=local
+description=Tunes ZRAM/VM memory, animations, Private DNS, and Netflix JMSC200A device props.

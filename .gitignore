@@ -1,0 +1,21 @@
+# Keystores & secrets
+*.jks
+*.keystore
+*.p12
+
+# Build & staging outputs
+build/
+out/
+rro_work*/
+*.idsig
+src/overlays/**/aligned.apk
+src/overlays/**/unaligned.apk
+src/overlays/**/compiled.zip
+
+# Prebuilt heavy binaries inside Magisk modules (shipped as flashable .zip assets in GitHub Releases)
+modules/**/*.apk
+modules/**/*.so
+modules/jio_stb_optimize/system/xbin/*
+!modules/jio_stb_optimize/system/xbin/.replace
+modules/jio_stb_optimize/system/media/bootanimation.zip
+modules/jio_stb_optimize/resolution.conf

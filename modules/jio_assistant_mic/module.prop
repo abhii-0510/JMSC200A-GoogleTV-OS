@@ -1,0 +1,6 @@
+id=jio_assistant_mic
+name=Jio STB Google Assistant & Remote Mic
+version=v1.0
+versionCode=1
+author=themayankraut
+description=Systemless Google Assistant (Katniss), GoogleTTS, headless AtvRemoteService backend, and STB remote mic keylayouts.

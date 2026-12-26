@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="volume_dialog_elevation">12dp</dimen>
+    <dimen name="volume_dialog_spacer">8dp</dimen>
+</resources>

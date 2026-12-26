@@ -1,0 +1,84 @@
+#!/system/bin/sh
+while [ "$(getprop sys.boot_completed)" != "1" ]; do
+    sleep 1
+done
+
+# Ensure SELinux allows wpa_supplicant to reply to magisk-context wpa_cli
+magiskpolicy --live "allow hal_wifi_supplicant_default magisk unix_dgram_socket { sendto write }" >/dev/null 2>&1
+
+# Start watchers immediately after boot_completed
+if ! pgrep -f "miracast_wfd_helper.sh" >/dev/null 2>&1; then
+    nohup /data/adb/modules/jio_stb_optimize/miracast_wfd_helper.sh </dev/null >/dev/null 2>&1 &
+fi
+if ! pgrep -f "ram_watch.sh" >/dev/null 2>&1; then
+    nohup /data/adb/modules/jio_stb_optimize/ram_watch.sh </dev/null >/dev/null 2>&1 &
+fi
+
+# Apply persisted firmware resolution choice immediately
+if [ -f /data/adb/modules/jio_stb_optimize/resolution.conf ]; then
+    read -r _res_size _res_dpi < /data/adb/modules/jio_stb_optimize/resolution.conf
+    [ -n "$_res_size" ] && wm size "$_res_size" >/dev/null 2>&1
+    [ -n "$_res_dpi" ] && wm density "$_res_dpi" >/dev/null 2>&1
+fi
+
+# Prevent freezing background Google Cast & Miracast receivers; keep animations snappy
+settings put global cached_apps_freezer disabled
+device_config put activity_manager max_cached_processes 6
+device_config put activity_manager max_empty_time_millis 300000
+settings put global window_animation_scale 0.5
+settings put global transition_animation_scale 0.5
+settings put global animator_duration_scale 0.5
+settings put global private_dns_mode hostname
+settings put global private_dns_specifier dns.adguard-dns.com
+settings put global send_action_app_error 0
+
+# Register firmware screensaver (FranklinDreamService) and disable stay-awake
+settings put secure screensaver_enabled 1
+settings put secure screensaver_activate_on_sleep 1
+settings put secure screensaver_activate_on_dock 1
+settings put secure screensaver_components com.jio.franklin.extras/.FranklinDreamService
+settings put secure screensaver_default_component com.jio.franklin.extras/.FranklinDreamService
+settings put global stay_on_while_plugged_in 0
+
+dumpsys deviceidle whitelist +com.google.android.apps.mediashell >/dev/null 2>&1
+dumpsys deviceidle whitelist +lt.tvcast.displayreceiver >/dev/null 2>&1
+dumpsys deviceidle whitelist +com.jio.franklin.extras >/dev/null 2>&1
+
+# Ensure Google TV Assistant (katniss) & Jio BLE Mic role/permissions stay active
+settings put secure assistant com.google.android.katniss/.search.serviceapi.KatnissVoiceInteractionService
+settings put secure voice_interaction_service com.google.android.katniss/.search.serviceapi.KatnissVoiceInteractionService
+settings put secure voice_recognition_service com.google.android.katniss/com.google.android.apps.tvsearch.voice.recognition.KatnissRecognitionService
+settings put secure voice_enabled 1
+settings put secure jio_key_block ""
+cmd role add-role-holder --user 0 android.app.role.ASSISTANT com.google.android.katniss >/dev/null 2>&1
+pm grant com.google.android.katniss android.permission.RECORD_AUDIO >/dev/null 2>&1
+pm grant com.google.android.katniss android.permission.GET_ACCOUNTS >/dev/null 2>&1
+pm grant com.helper.jioblemic android.permission.RECORD_AUDIO >/dev/null 2>&1
+cmd appops set com.google.android.katniss SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1
+cmd appops set com.google.android.katniss GET_USAGE_STATS allow >/dev/null 2>&1
+cmd appops set com.google.android.katniss RECORD_AUDIO allow >/dev/null 2>&1
+
+# Low-latency Wi-Fi + UDP buffers + CPU/GPU min floors for buttery 60fps UI & Cast
+iw dev wlan0 set power_save off >/dev/null 2>&1
+echo 0 > /proc/net/rtl88x2es/wlan0/en_fwps 2>/dev/null
+echo 0 > /sys/module/8822es/parameters/rtw_smart_ps 2>/dev/null
+echo 1000000 > /sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq 2>/dev/null
+echo 2 > /sys/class/mpgpu/min_freq 2>/dev/null
+sysctl -w net.core.rmem_max=4194304 >/dev/null 2>&1
+sysctl -w net.core.rmem_default=1048576 >/dev/null 2>&1
+sysctl -w net.core.wmem_max=2097152 >/dev/null 2>&1
+sysctl -w net.core.netdev_max_backlog=2500 >/dev/null 2>&1
+
+# Stop unused Jio DVB/DTVKit daemon in background last so nothing above is delayed
+i=0
+while [ $i -lt 5 ]; do
+    stop lnt_dtvkit >/dev/null 2>&1
+    sleep 2
+    i=$((i + 1))
+done
+
+# Cast/Miracast low-latency Wi-Fi QoS & multicast tuning
+echo 1 > /proc/net/rtl88x2es/wlan0/tpt_mode 2>/dev/null
+echo 1 > /sys/module/8822es/parameters/rtw_qos_opt_enable 2>/dev/null
+sysctl -w net.ipv4.igmp_max_memberships=64 >/dev/null 2>&1
+sysctl -w net.core.optmem_max=65536 >/dev/null 2>&1

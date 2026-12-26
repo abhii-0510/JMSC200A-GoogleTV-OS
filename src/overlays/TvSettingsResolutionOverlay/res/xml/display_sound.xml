@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    android:title="Display and sound">
+    <PreferenceCategory
+        android:title="DISPLAY"
+        android:key="display_category" />
+    <Preference
+        android:title="Display resolution"
+        android:summary="HDMI output resolution &amp; refresh rate"
+        android:key="display_resolution">
+        <intent
+            android:action="com.jio.franklin.action.DISPLAY_RESOLUTION"
+            android:targetPackage="com.jio.franklin.extras"
+            android:targetClass="com.jio.franklin.extras.DisplayResolutionActivity" />
+    </Preference>
+    <Preference
+        android:title="Quick Settings panel"
+        android:summary="Wi-Fi, Bluetooth, volume, screensaver &amp; sleep"
+        android:key="quick_settings_panel">
+        <intent
+            android:action="com.jio.franklin.action.OPEN_QUICK_SETTINGS"
+            android:targetPackage="com.jio.franklin.extras"
+            android:targetClass="com.jio.franklin.extras.QuickSettingsActivity" />
+    </Preference>
+    <Preference
+        android:title="Advanced display settings"
+        android:key="advanced_display_settings"
+        android:fragment="com.android.tv.settings.device.displaysound.AdvancedDisplayFragment" />
+    <PreferenceCategory
+        android:title="DISPLAY &amp; SOUND"
+        android:key="sound_category" />
+    <SwitchPreference
+        android:persistent="true"
+        android:title="System sounds"
+        android:key="sound_effects" />
+    <Preference
+        android:title="Advanced sound settings"
+        android:key="advanced_sound_settings"
+        android:fragment="com.android.tv.settings.device.displaysound.AdvancedVolumeFragment" />
+</PreferenceScreen>

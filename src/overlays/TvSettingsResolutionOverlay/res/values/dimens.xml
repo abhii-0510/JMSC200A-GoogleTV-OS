@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="tp_preference_item_margin_bottom">8dp</dimen>
+    <dimen name="tp_preference_min_height">64dp</dimen>
+    <dimen name="lb_rounded_rect_corner_radius">18dp</dimen>
+    <dimen name="setup_background_radius">24dp</dimen>
+</resources>

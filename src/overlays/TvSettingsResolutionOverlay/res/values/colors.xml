@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tp_fragment_container_background_color">#FF121316</color>
+    <color name="tp_preference_window_background">#FF121316</color>
+    <color name="tp_preference_panel_background_color">#FF121316</color>
+    <color name="tp_preview_panel_background_color">#FF191A1E</color>
+    <color name="tp_preview_panel_overlay_color">#880C0D10</color>
+    <color name="tp_preference_brand_color">#00000000</color>
+    <color name="tp_preference_category_text_color">#FFA7ACBA</color>
+    <color name="tp_preference_decor_title_text_color">#FFF5F6FA</color>
+    <color name="tp_preference_item_icon_default_background_color">#FF272930</color>
+    <color name="tp_preference_item_icon_focused_background_color">#FFF5F6FA</color>
+    <color name="tp_preference_item_icon_stroke_color">#FF2E323D</color>
+    <color name="tp_preference_item_primary_text_focused_color">#FF121316</color>
+    <color name="tp_preference_item_primary_text_disabled_color">#FF6B7080</color>
+    <color name="tp_preference_item_secondary_text_focused_color">#FF3B3F4A</color>
+    <color name="tp_preference_item_secondary_text_disabled_color">#FF6B7080</color>
+    <color name="tp_preference_switch_thumb_off">#FFA7ACBA</color>
+    <color name="tp_preference_switch_thumb_on">#FF121316</color>
+    <color name="tp_preference_switch_track_off">#FF272930</color>
+    <color name="tp_preference_switch_track_on">#FFF5F6FA</color>
+    <color name="lb_preference_decor_list_background">#FF121316</color>
+    <color name="lb_preference_item_primary_text_color_default">#FFF5F6FA</color>
+    <color name="lb_preference_item_primary_text_color_disabled">#FF6B7080</color>
+    <color name="lb_preference_item_secondary_text_color_default">#FFA7ACBA</color>
+    <color name="lb_preference_item_secondary_text_color_disabled">#FF6B7080</color>
+    <color name="preference_fallback_accent_color">#FFF5F6FA</color>
+</resources>

@@ -1,0 +1,6 @@
+id=jio_bt_hires_codecs
+name=Jio STB Hi-Res Bluetooth Audio (LDAC & aptX)
+version=v1.0
+versionCode=1
+author=themayankraut
+description=Unlocks Sony LDAC (990/660/330 kbps, 24-bit/96kHz), Qualcomm aptX, aptX-HD, and AAC on Bluetooth A2DP. Bypasses hardware DSP offload.

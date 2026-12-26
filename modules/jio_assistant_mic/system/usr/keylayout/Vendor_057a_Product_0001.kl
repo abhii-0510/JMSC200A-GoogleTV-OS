@@ -1,0 +1,19 @@
+# Jio Touch Remote (vendor=057a, product=0001) keylayout
+# Physical touchpad BLE component of JMSC200A remote control
+# Vendor 057a - known Jio/SDMC remote family
+
+key 103   DPAD_UP
+key 108   DPAD_DOWN
+key 105   DPAD_LEFT
+key 106   DPAD_RIGHT
+key 28    DPAD_CENTER
+key 353   DPAD_CENTER
+key 407   MEDIA_NEXT
+key 412   MEDIA_PREVIOUS
+key 172   HOME
+key 158   BACK
+key 217   ASSIST
+key 116   POWER
+key 113   VOLUME_MUTE
+key 114   VOLUME_DOWN
+key 115   VOLUME_UP

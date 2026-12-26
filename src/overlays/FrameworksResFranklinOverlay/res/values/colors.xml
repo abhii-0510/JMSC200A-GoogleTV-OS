@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background_material_dark">#FF121316</color>
+    <color name="background_floating_material_dark">#FF191A1E</color>
+    <color name="material_grey_800">#FF191A1E</color>
+    <color name="material_grey_850">#FF121316</color>
+    <color name="material_grey_900">#FF0C0D10</color>
+    <color name="accent_device_default_dark">#FFF5F6FA</color>
+    <color name="highlighted_text_dark">#40F5F6FA</color>
+</resources>

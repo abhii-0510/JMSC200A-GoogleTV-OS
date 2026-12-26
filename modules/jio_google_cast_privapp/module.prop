@@ -1,0 +1,6 @@
+id=jio_google_cast_privapp
+name=Google Cast Priv-App (Official 1.68)
+version=v1.68
+versionCode=410410110
+author=local
+description=Mounts Android 11 compatible official Google Cast v1.68 as /product/priv-app/MediaShell.
