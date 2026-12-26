@@ -1,6 +1,55 @@
-# JMSC200A Franklin Firmware & Magisk Suite
+# JMSC200A Google TV OS (Franklin UI & Magisk Suite)
 
-Complete end-to-end guide, systemless **Material 3 Expressive (`Franklin OS / Nuvio`-inspired)** firmware customization, 60 FPS boot animation, Google Cast / Miracast latency & discovery fixes, and Magisk modules for the **Jio Set-Top Box (`JMSC200A` / Amlogic `G12A` / Android 11)**.
+Complete end-to-end guide, upfront requirements, real-world troubleshooting fixes, systemless **Material 3 Expressive (`Franklin OS / Nuvio`-inspired)** firmware customization, 60 FPS boot animation, Google Cast / Miracast latency & discovery fixes, and Magisk modules for the **Jio Set-Top Box (`JMSC200A` / Amlogic `S905X2` `G12A` / Android 11, 32-bit userspace)**.
+
+---
+
+## Requirements & Prerequisites (Read Before Starting)
+
+### Hardware Needed
+- **Jio STB Model `JMSC200A`** (Amlogic S905X2 / G12A, 2 GB RAM, 32-bit userspace).
+- **Windows 10/11 PC** with an **Ethernet (LAN) port** (or USB-to-Ethernet adapter) + **Ethernet cable** for initial MicroACS ADB unlock.
+- **4-Pin USB-A-to-A Data Cable** for `fastboot` / `fastbootd` OS flashing (**must have all 4 data pins**; charge-only cables will fail).
+  - **Use the Blue USB Port:** On `JMSC200A`, the black USB port often fails to enumerate properly for PC flashing — always use the **blue USB port**.
+- **USB Keyboard or Mouse** (recommended temporarily during first boot if the BLE remote hasn't paired yet).
+
+### PC Software Needed
+- **Python 3.10+** (with *Add Python to PATH* checked) — required for `OpenJioSTB-Systemless`.
+- **Android Platform Tools (`adb` & `fastboot`)** + **Google / Amlogic Fastboot USB Drivers** (for Windows Device Manager recognition in fastboot mode).
+- *(Optional, for building APKs/overlays from source)*: JDK 8+ and Android SDK (`build-tools` + `platforms/android-30+`).
+
+### Verified DRM / Hardware Support Status
+- **Widevine L1:** Intact & active out-of-the-box (`securityLevel=L1`, `systemId=26663`, `Widevine CDM 16.0.1@005`, `maxHdcpLevel=HDCP-2.3`, `widevinekeybox` provisioned in `unifykeys`).
+
+---
+
+## Known Issues Faced & Already Fixed (Save Yourself Hours)
+
+If you follow this setup on a `JMSC200A`, here are the exact issues encountered during testing and how to handle/avoid them:
+
+1. **Fastboot Not Detecting STB on Windows (`fastboot devices` empty):**
+   - Switch from the **black USB port to the blue USB port**, ensure a true **4-pin data cable**, and install/select the **Android Bootloader Interface / Google USB driver** in Windows Device Manager if the STB shows with a yellow warning icon.
+   - If USB fastboot still refuses on Windows, unlock ADB via Ethernet MicroACS first, then reboot into userspace `fastbootd` (`adb reboot fastboot`).
+2. **Stuck on *"Searching for accessories..."* on First Boot After Flashing LineageOS:**
+   - Fresh LineageOS wipe clears Bluetooth pairings. Pair the Jio BLE remote (pairing button combo) OR plug a **USB mouse/keyboard** into the STB to skip/finish setup, then install `JioBleMic.apk` + `JioKeyMapper.apk`.
+3. **Blurry Display / Wrong Resolution & `wm size` Resetting on Reboot:**
+   - Stock resolution/DPI resets or renders blurry text. Fixed in this suite via **Settings -> Display & Sound -> Display Resolution** (`1080p` / `720p` / `540p`) backed by `SysExec` + `ram_watch.sh` (`resolution.conf`) so your choice persists across reboots.
+4. **USB Pen Drive Not Detecting (NTFS / exFAT Drives):**
+   - LineageOS SELinux denies `vold`, `sgdisk`, `fsck_untrusted`, and `blkid_untrusted` access on block devices/FUSE/exFAT. Fixed cleanly in `jio_stb_optimize/sepolicy.rule`.
+5. **Netflix Error `-14` / *"This device is not optimised for Netflix"*:**
+   - Custom ROM props break Netflix allowlisting. Fixed in `jio_stb_optimize/post-fs-data.sh` via `resetprop` (`ro.nrdp.modelgroup=JMSC200A`, `ro.nrdp.validation=ninja_8`, stock build fingerprint, `ro.boot.verifiedbootstate=green`, `ro.debuggable=0`).
+6. **Magisk *"su binary not from Magisk"* Warning / Boot Hang After Multiple Reboots:**
+   - Never mix third-party root binaries with Magisk; keep only official `topjohnwu/Magisk`. Avoid leaving conflicting scripts in `/system/xbin/su`. Keep `jio_bootloop_protector` installed if experimenting with extra modules.
+7. **High RAM Usage, UI Stutter & Background AdBlocker Getting Killed:**
+   - With 2 GB RAM, heavy caching stutters the UI and kills background DNS/adblock tools. `jio_stb_optimize` tunes ZRAM/VM (`vm.swappiness=100`), limits `max_cached_processes=6`, sets `0.5` animation scales, enables Private DNS (`dns.adguard-dns.com`), and supports Magisk **Systemless Hosts** (AdAway root mode) so RAM cleanup never breaks adblocking.
+8. **Google Cast Disappearing / Play Store Breaking Cast (`castauth` error) / Late Discovery / Miracast Lag:**
+   - **Play Store Auto-Update Bug:** Play Store updates `MediaShell` to `3.74`, which fails on Android 11 TV (`com.google.android.gms.castauth.service.START` / virtual device check). `jio_google_cast_privapp` pins official Android 11 compatible **`MediaShell v1.68`** and removes broken `/data/app` updates cleanly.
+   - **SELinux `wpa_cli` Timeout:** `hal_wifi_supplicant_default` lacked `sendto` permission to `magisk` `unix_dgram_socket`, causing 10s `wpa_cli` timeouts that starved Wi-Fi/P2P discovery. Fixed in `sepolicy.rule` + `magiskpolicy --live`.
+   - **Realtek `rtl88x2es` `tpt_mode` Scan Block:** Setting `tpt_mode=1` silently sets `scan_deny=1` in the `rtl88x2es` driver, blocking P2P/Wi-Fi scans when idle! `miracast_wfd_helper.sh` keeps `tpt_mode=0` / `scan_deny=0` + `power_save off` when idle for instant discovery, and enables `tpt_mode=1` + `performance` governor **only during active Miracast (`p2p-p2p0`)**.
+9. **No "Settings" App Tile in Third-Party Launchers + White Header / Unreadable Toast Contrast:**
+   - `com.android.tv.settings` (`TwoPanelSettingsOverlay`) has no `LEANBACK_LAUNCHER` category, so custom launchers don't show a Settings tile. `FranklinSystemExtras` exposes `.TvSettingsActivity` with `LEANBACK_LAUNCHER`, while `TvSettingsResolutionOverlay` + `FrameworksResFranklinOverlay` fix white preference header blocks (`#00000000`) and toast text contrast (`#F2F5F6FA`).
+10. **Voice Remote Mic / Google Assistant Not Responding:**
+    - Use **`jio_assistant_mic`** (Katniss + GoogleTTS + `.kl` keylayouts); `jio_stb_optimize/service.sh` automatically re-applies `RECORD_AUDIO`, `GET_USAGE_STATS`, `SYSTEM_ALERT_WINDOW`, and Assistant role permissions after boot.
 
 ---
 
@@ -11,7 +60,7 @@ Full credit to **[themayankraut / OpenJioSTB-Systemless](https://github.com/them
 
 1. **Ethernet ADB Unlock (MicroACS):** Connect STB to Windows PC via Ethernet, run `start_toolkit.bat` (`OpenJioSTB-Systemless` WebUI at `http://127.0.0.1:8766`), start MicroACS (`JMS` series), power-cycle STB, and connect ADB over Ethernet (`192.168.10.2:5555`).
 2. **Stage 1 — Unlock Bootloader & Permissive:** Sets bootloader lock state (`lock=10100000`), `EnableSelinux=permissive`, and enables USB OTG via `CVE-2024-31317` + `bootenv.jar`.
-3. **Stage 2 — Backup Stock Partitions:** Backs up stock `boot<slot>.img`, `bootup.bmp`, and `logo.img` before flashing anything.
+3. **Stage 2 — Backup Stock Partitions:** Always back up stock `boot<slot>.img`, `bootup.bmp`, and `logo.img` before flashing anything.
 4. **Stage 3 — Magisk Root & Clean Boot Logo:** Patches boot image with Magisk (`KEEPVERITY=true`) and flashes a clean watermark-free bootloader splash (`boot/clean_logo.img` included in this repo).
 
 ---
@@ -26,7 +75,7 @@ Full credit to **[usefulnpc / JMSC200A-lineage-os-tv](https://github.com/usefuln
 - **Google Apps & Jio BLE Remote Helpers:** `MindTheGapps-ATV-Magisk.zip` (Play Store & GMS), `apks/JioBleMic.apk` (voice/mic service), and `apks/JioKeyMapper.apk` (accessibility remote hotkey mapper).
 
 #### How It Was Installed
-1. Boot the unlocked `JMSC200A` into `fastboot` / `fastbootd` (with `adb` & `fastboot` Platform Tools installed).
+1. Connect the **blue USB port** (4-pin data cable) and boot the unlocked `JMSC200A` into `fastboot` / `fastbootd` (with `adb` & `fastboot` Platform Tools installed).
 2. Run **`install_lostv.bat`** (which calls `install_lostv.ps1`):
    - Enters `fastbootd` (`fastboot reboot fastboot`) and cancels pending Virtual A/B snapshots (`snapshot-update cancel`, `delete-logical-partition system_b-cow`).
    - Disables AVB/verity on `vbmeta_b` and `vbmeta_system_b` (`--disable-verity --disable-verification`).
@@ -47,15 +96,15 @@ Full credit to **[usefulnpc / JMSC200A-lineage-os-tv](https://github.com/usefuln
 
 ### Phase 3: Installed Magisk Modules (Full Stack)
 
-All custom modules below are active on the STB. Flashable ZIPs for our custom/modified modules are hosted under **[GitHub Releases (v1.0)](https://github.com/abhii-0510/JMSC200A-Franklin-Firmware/releases)**:
+All custom modules below are active on the STB. Ready-to-flash ZIPs for our custom/modified modules are hosted under **[GitHub Releases (v1.0)](https://github.com/abhii-0510/JMSC200A-GoogleTV-OS/releases)**:
 
 | Module | ID | Author / Source | What It Does | Download / Install |
 | :--- | :--- | :--- | :--- | :--- |
-| **Jio STB Optimizer + Franklin Extras** | `jio_stb_optimize` | This Repo (`local`) | Systemless **FranklinSystemExtras** M3E app, 4 RRO overlays, **60 FPS Google TV boot animation**, live Display Resolution IPC (`ram_watch.sh`), ZRAM/VM tuning, Netflix JMSC200A props spoof (`post-fs-data.sh`), USB NTFS/exFAT SELinux rules, and **Google Cast / Miracast low-latency + instant discovery fix** (`miracast_wfd_helper.sh` + `sepolicy.rule`). | [Release v1.0](https://github.com/abhii-0510/JMSC200A-Franklin-Firmware/releases/tag/v1.0) |
-| **Google Cast Priv-App (Official 1.68)** | `jio_google_cast_privapp` | This Repo (`local`) | Mounts Android 11 compatible official `MediaShell v1.68` (`410410110`) as `/product/priv-app/MediaShell` and keeps `CastReceiverService` running cleanly without force-stopping healthy sessions. | [Release v1.0](https://github.com/abhii-0510/JMSC200A-Franklin-Firmware/releases/tag/v1.0) |
-| **Google Assistant & Remote Mic** | `jio_assistant_mic` | `themayankraut` | Systemless Google TV Assistant (`Katniss`), `GoogleTTS`, headless `AtvRemoteService`, and 10 Jio STB remote mic `.kl` keylayout profiles. | [Release v1.0](https://github.com/abhii-0510/JMSC200A-Franklin-Firmware/releases/tag/v1.0) |
-| **Universal Remote Remapper** | `jio_remote_remapper` | `themayankraut` | Real-time remote button remapper (`hotkeys_daemon.sh`) with Triple-Tap-to-Map and BusyBox WebUI (`http://<STB_IP>:8080`). | [Release v1.0](https://github.com/abhii-0510/JMSC200A-Franklin-Firmware/releases/tag/v1.0) |
-| **Hi-Res Bluetooth Audio Codecs** | `jio_bt_hires_codecs` | `themayankraut` | Disables hardware A2DP offload to unlock Sony LDAC (990/660/330 kbps), aptX, aptX-HD, and AAC over Bluetooth A2DP. | [Release v1.0](https://github.com/abhii-0510/JMSC200A-Franklin-Firmware/releases/tag/v1.0) |
+| **Jio STB Optimizer + Franklin Extras** | `jio_stb_optimize` | This Repo (`local`) | Systemless **FranklinSystemExtras** M3E app, 4 RRO overlays, **60 FPS Google TV boot animation**, live Display Resolution IPC (`ram_watch.sh`), ZRAM/VM tuning, Netflix JMSC200A props spoof (`post-fs-data.sh`), USB NTFS/exFAT SELinux rules, and **Google Cast / Miracast low-latency + instant discovery fix** (`miracast_wfd_helper.sh` + `sepolicy.rule`). | [Release v1.0](https://github.com/abhii-0510/JMSC200A-GoogleTV-OS/releases/tag/v1.0) |
+| **Google Cast Priv-App (Official 1.68)** | `jio_google_cast_privapp` | This Repo (`local`) | Mounts Android 11 compatible official `MediaShell v1.68` (`410410110`) as `/product/priv-app/MediaShell` and keeps `CastReceiverService` running cleanly without force-stopping healthy sessions. | [Release v1.0](https://github.com/abhii-0510/JMSC200A-GoogleTV-OS/releases/tag/v1.0) |
+| **Google Assistant & Remote Mic** | `jio_assistant_mic` | `themayankraut` | Systemless Google TV Assistant (`Katniss`), `GoogleTTS`, headless `AtvRemoteService`, and 10 Jio STB remote mic `.kl` keylayout profiles. | [Release v1.0](https://github.com/abhii-0510/JMSC200A-GoogleTV-OS/releases/tag/v1.0) |
+| **Universal Remote Remapper** | `jio_remote_remapper` | `themayankraut` | Real-time remote button remapper (`hotkeys_daemon.sh`) with Triple-Tap-to-Map and BusyBox WebUI (`http://<STB_IP>:8080`). | [Release v1.0](https://github.com/abhii-0510/JMSC200A-GoogleTV-OS/releases/tag/v1.0) |
+| **Hi-Res Bluetooth Audio Codecs** | `jio_bt_hires_codecs` | `themayankraut` | Disables hardware A2DP offload to unlock Sony LDAC (990/660/330 kbps), aptX, aptX-HD, and AAC over Bluetooth A2DP. | [Release v1.0](https://github.com/abhii-0510/JMSC200A-GoogleTV-OS/releases/tag/v1.0) |
 | **MindTheGapps Android 11 ATV** | `mindthegapps-atv11` | `MindTheGapps` / `usefulnpc` / `themayankraut` | Systemless Android 11 TV Google Play Store (`Tubesky`), GMS Core, and GSF (`SetupWraith` stripped so boot is never hijacked). | `usefulnpc` / `OpenJioSTB` Releases |
 | **Systemless Hosts** | `hosts` | `Magisk` (Built-in) | Magisk built-in systemless `/etc/hosts` support used for root-mode adblocking (AdAway). | Magisk App -> Settings -> Enable Systemless Hosts |
 
@@ -65,9 +114,10 @@ All custom modules below are active on the STB. Flashable ZIPs for our custom/mo
 
 ### 1. Firmware System App (`src/franklin_extras` -> `FranklinSystemExtras.apk`)
 Installed systemlessly as `/system_ext/priv-app/FranklinSystemExtras/FranklinSystemExtras.apk` (`com.jio.franklin.extras`):
-- **`QuickSettingsActivity`**: Firmware-level Franklin M3E Quick Settings sheet (Display & Resolution, Wi-Fi, Bluetooth, Screensaver, Volume, Mic / Assistant, RAM Cleaner, Sleep, Reboot).
+- **`TvSettingsActivity`**: Exposes **TV Settings** (`com.android.tv.settings.MainSettings`) as a `LEANBACK_LAUNCHER` app tile for third-party launchers.
+- **`QuickSettingsActivity`**: Firmware-level Franklin M3E Quick Settings sheet (Display & Resolution, Wi-Fi, Bluetooth, Accessibility, Volume slider, Launcher settings, TV Settings, Optimize RAM, System sounds, Screensaver, Lullaby timer, Sleep, Restart).
 - **`DisplayResolutionActivity`**: Live `1080p` / `720p` / `540p` display resolution + DPI switcher wired via `SysExec` IPC to root daemon `ram_watch.sh` (`resolution.conf`) so resolution persists cleanly across reboots and resets.
-- **`FranklinDreamService`**: Full-screen Ambient screensaver (`DreamService`) with edge-to-edge Doctor Doom artwork (`CENTER_CROP` + subtle Ken Burns pan/zoom), Material 3 Expressive **`ScallopedClockView`**, date pill, and quote bar.
+- **`FranklinDreamService`**: Full-screen Ambient screensaver (`DreamService`) with edge-to-edge artwork (`CENTER_CROP` + subtle Ken Burns pan/zoom), Material 3 Expressive **`ScallopedClockView`**, date pill, and quote bar.
 - **`RecentsActivity`**: Hardware-friendly TV Recent Apps switcher with 1-click app kill.
 
 ### 2. Framework & SystemUI RRO Overlays (`src/overlays`)
@@ -81,14 +131,6 @@ Four static RRO overlays under `/product/overlay/`:
 - **`bootanimation_60fps.zip`**: `720x414 @ 60fps` interpolated Lottie-style Google TV boot animation (`part0`: 120 frames, `part1`: 129 frames, `part2`: 27 frames).
 - **`clean_logo.img` / `clean_bootup.bmp`**: Clean bootloader splash (`logo` partition, watermark removed).
 - **`build_60fps_bootanim.py`**: Frame-interpolation and fastoctree quantization generator script.
-
----
-
-## Cast & Miracast Discovery / Lag Fixes (`jio_stb_optimize`)
-
-1. **SELinux `wpa_cli` Fix**: Allows `hal_wifi_supplicant_default` to reply to `magisk`-context `unix_dgram_socket` (`sendto`, `write`) via both `sepolicy.rule` and `magiskpolicy --live`, preventing 10s `wpa_cli` timeouts that starved `wpa_supplicant`.
-2. **Realtek `rtl88x2es` Low-Latency Tuning**: Periodically enforces `wlan0 power_save off`, `en_fwps=0`, `rtw_qos_opt_enable=1`, `net.ipv4.igmp_max_memberships=64`, and disables `cached_apps_freezer` + whitelists Cast/Miracast from Doze for instant mDNS/P2P discovery.
-3. **Active Miracast Cast Boost**: Detects `p2p-p2p0` group formation, enables `tpt_mode=1` (`scan_deny=1`) and `scaling_governor=performance` during active streaming (cleanly reverting to `tpt_mode=0`, `scan_deny=0`, and `schedutil` when idle or at daemon startup so Wi-Fi/P2P discovery scans never stay blocked).
 
 ---
 
