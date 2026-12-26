@@ -21,10 +21,15 @@ if [ -f /data/adb/modules/jio_stb_optimize/resolution.conf ]; then
     [ -n "$_res_dpi" ] && wm density "$_res_dpi" >/dev/null 2>&1
 fi
 
-# Prevent freezing background Google Cast & Miracast receivers; keep animations snappy
+# Disable Doze/App Standby & keep background downloads/Cast receivers active during Screensaver/Idle
+dumpsys deviceidle disable >/dev/null 2>&1
 settings put global cached_apps_freezer disabled
+settings put global app_standby_enabled 0
+settings put global wifi_sleep_policy 2
+settings put global wifi_suspend_optimizations_enabled 0
 device_config put activity_manager max_cached_processes 6
-device_config put activity_manager max_empty_time_millis 300000
+device_config put activity_manager max_empty_time_millis 3600000
+device_config put activity_manager force_bg_check_on_restricted false
 settings put global window_animation_scale 0.5
 settings put global transition_animation_scale 0.5
 settings put global animator_duration_scale 0.5
@@ -40,9 +45,15 @@ settings put secure screensaver_components com.jio.franklin.extras/.FranklinDrea
 settings put secure screensaver_default_component com.jio.franklin.extras/.FranklinDreamService
 settings put global stay_on_while_plugged_in 0
 
-dumpsys deviceidle whitelist +com.google.android.apps.mediashell >/dev/null 2>&1
-dumpsys deviceidle whitelist +lt.tvcast.displayreceiver >/dev/null 2>&1
-dumpsys deviceidle whitelist +com.jio.franklin.extras >/dev/null 2>&1
+for _wl in com.google.android.apps.mediashell lt.tvcast.displayreceiver com.jio.franklin.extras com.android.providers.downloads com.android.vending; do
+    dumpsys deviceidle whitelist +"$_wl" >/dev/null 2>&1
+done
+for _bgpkg in $(pm list packages -3 2>/dev/null | sed 's/^package://') com.android.vending com.android.providers.downloads; do
+    [ -z "$_bgpkg" ] && continue
+    cmd appops set "$_bgpkg" RUN_IN_BACKGROUND allow >/dev/null 2>&1
+    cmd appops set "$_bgpkg" RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1
+    dumpsys deviceidle whitelist +"$_bgpkg" >/dev/null 2>&1
+done
 
 # Ensure Google TV Assistant (katniss) & Jio BLE Mic role/permissions stay active
 settings put secure assistant com.google.android.katniss/.search.serviceapi.KatnissVoiceInteractionService

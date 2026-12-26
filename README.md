@@ -51,6 +51,8 @@ If you follow this setup on a `JMSC200A`, here are the exact issues encountered 
    - `com.android.tv.settings` (`TwoPanelSettingsOverlay`) has no `LEANBACK_LAUNCHER` category, so custom launchers don't show a Settings tile. `FranklinSystemExtras` exposes `.TvSettingsActivity` with `LEANBACK_LAUNCHER`, while `TvSettingsResolutionOverlay` + `FrameworksResFranklinOverlay` fix white preference header blocks (`#00000000`) and toast text contrast (`#F2F5F6FA`).
 10. **Voice Remote Mic / Google Assistant Not Responding:**
     - Use **`jio_assistant_mic`** (Katniss + GoogleTTS + `.kl` keylayouts); `jio_stb_optimize/service.sh` automatically re-applies `RECORD_AUDIO`, `GET_USAGE_STATS`, `SYSTEM_ALERT_WINDOW`, and Assistant role permissions after boot.
+11. **Downloads Pausing After Screensaver Activates:**
+    - On LineageOS 18.1, `RUN_ANY_IN_BACKGROUND` defaults to `ignore` (`force_bg_check_on_restricted=true`) and Doze sees `mCharging=false`, causing `ActivityManager` to stop background `DownloadService` (e.g., in `TV Bro`) 60s after the screensaver opens. Fixed in `jio_stb_optimize/service.sh` by disabling Doze/App Standby (`dumpsys deviceidle disable`, `app_standby_enabled=0`), setting `force_bg_check_on_restricted=false`, locking `wifi_sleep_policy=2`, and granting `RUN_ANY_IN_BACKGROUND allow` + Doze whitelist to browsers/downloaders.
 
 ---
 
