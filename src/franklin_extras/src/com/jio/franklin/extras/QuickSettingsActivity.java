@@ -241,10 +241,10 @@ public class QuickSettingsActivity extends Activity {
         content.addView(volRow, volRowLp);
 
         // Quick Links + Firmware Actions
-        LinearLayout homeTile = FranklinUiKit.makeTile(this, "\uD83C\uDFE0", "Home settings", null, 20, 6, 6, 6,
+        LinearLayout homeTile = FranklinUiKit.makeTile(this, "\uD83C\uDFE0", "Launcher", "Home settings", 20, 6, 6, 6,
                 v -> openHomeSettings());
-        LinearLayout allTile = FranklinUiKit.makeTile(this, "\u2699", "All settings", null, 6, 20, 6, 6,
-                v -> launchSettingsAction(Settings.ACTION_SETTINGS));
+        LinearLayout allTile = FranklinUiKit.makeTile(this, "\u2699", "TV Settings", "System settings", 6, 20, 6, 6,
+                v -> launchTvSettings());
         content.addView(pairRow(homeTile, allTile, gap, gap));
 
         ramTile = FranklinUiKit.makeTile(this, "\u26A1", "Optimize RAM", "Free memory", 6, 6, 6, 20,
@@ -544,6 +544,18 @@ public class QuickSettingsActivity extends Activity {
         } catch (Throwable t) {
             launchSettingsAction(Settings.ACTION_SETTINGS);
         }
+    }
+
+    private void launchTvSettings() {
+        try {
+            Intent aosp = new Intent().setClassName("com.android.tv.settings", "com.android.tv.settings.MainSettings");
+            if (aosp.resolveActivity(getPackageManager()) != null) {
+                startActivity(aosp);
+                finish();
+                return;
+            }
+        } catch (Throwable ignored) {}
+        launchSettingsAction(Settings.ACTION_SETTINGS);
     }
 
     private void launchSettingsAction(String action) {
