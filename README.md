@@ -10,6 +10,7 @@ Complete end-to-end guide, upfront requirements, real-world troubleshooting fixe
 - **Jio STB Model `JMSC200A`** (Amlogic S905X2 / G12A, 2 GB RAM, 32-bit userspace).
 - **Windows 10/11 PC** with an **Ethernet (LAN) port** (or USB-to-Ethernet adapter) + **Ethernet cable** for initial MicroACS ADB unlock.
 - **4-Pin USB-A-to-A Data Cable** for `fastboot` / `fastbootd` OS flashing (**must have all 4 data pins**; charge-only cables will fail).
+  - **Alternative if you don't have a USB-A-to-A cable:** You can use a standard 4-pin USB Type-C data cable with a **Portronics Type-C to USB-A converter/OTG adapter** (readily available on **Blinkit** / local electronics stores), plugged into your PC/STB data path.
   - **Use the Blue USB Port:** On `JMSC200A`, the black USB port often fails to enumerate properly for PC flashing — always use the **blue USB port**.
 - **USB Keyboard or Mouse** (recommended temporarily during first boot if the BLE remote hasn't paired yet).
 
