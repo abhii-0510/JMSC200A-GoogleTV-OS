@@ -33,8 +33,9 @@ device_config put activity_manager force_bg_check_on_restricted false
 settings put global window_animation_scale 0.5
 settings put global transition_animation_scale 0.5
 settings put global animator_duration_scale 0.5
-settings put global private_dns_mode hostname
-settings put global private_dns_specifier dns.adguard-dns.com
+# Keep Private DNS opportunistic: hardcoding an unreachable DoT host (AdGuard) breaks all DNS and Google sign-in on some networks.
+settings put global private_dns_mode opportunistic
+settings delete global private_dns_specifier >/dev/null 2>&1
 settings put global send_action_app_error 0
 
 # Register firmware screensaver (FranklinDreamService) and disable stay-awake

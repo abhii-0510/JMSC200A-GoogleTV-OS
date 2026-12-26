@@ -42,7 +42,7 @@ If you follow this setup on a `JMSC200A`, here are the exact issues encountered 
 6. **Magisk *"su binary not from Magisk"* Warning / Boot Hang After Multiple Reboots:**
    - Never mix third-party root binaries with Magisk; keep only official `topjohnwu/Magisk`. Avoid leaving conflicting scripts in `/system/xbin/su`. Keep `jio_bootloop_protector` installed if experimenting with extra modules.
 7. **High RAM Usage, UI Stutter & Background AdBlocker Getting Killed:**
-   - With 2 GB RAM, heavy caching stutters the UI and kills background DNS/adblock tools. `jio_stb_optimize` tunes ZRAM/VM (`vm.swappiness=100`), limits `max_cached_processes=6`, sets `0.5` animation scales, enables Private DNS (`dns.adguard-dns.com`), and supports Magisk **Systemless Hosts** (AdAway root mode) so RAM cleanup never breaks adblocking.
+   - With 2 GB RAM, heavy caching stutters the UI and kills background DNS/adblock tools. `jio_stb_optimize` tunes ZRAM/VM (`vm.swappiness=100`), limits `max_cached_processes=6`, sets `0.5` animation scales, uses opportunistic Private DNS (no hardcoded DoT host that can break DNS/sign-in), and supports Magisk **Systemless Hosts** (AdAway root mode) so RAM cleanup never breaks adblocking.
 8. **Google Cast Disappearing / Play Store Breaking Cast (`castauth` error) / Late Discovery / Miracast Lag:**
    - **Play Store Auto-Update Bug:** Play Store updates `MediaShell` to `3.74`, which fails on Android 11 TV (`com.google.android.gms.castauth.service.START` / virtual device check). `jio_google_cast_privapp` pins official Android 11 compatible **`MediaShell v1.68`** and removes broken `/data/app` updates cleanly.
    - **SELinux `wpa_cli` Timeout:** `hal_wifi_supplicant_default` lacked `sendto` permission to `magisk` `unix_dgram_socket`, causing 10s `wpa_cli` timeouts that starved Wi-Fi/P2P discovery. Fixed in `sepolicy.rule` + `magiskpolicy --live`.
@@ -134,6 +134,48 @@ Four static RRO overlays under `/product/overlay/`:
 - **`bootanimation_60fps.zip`**: `720x414 @ 60fps` interpolated Lottie-style Google TV boot animation (`part0`: 120 frames, `part1`: 129 frames, `part2`: 27 frames).
 - **`clean_logo.img` / `clean_bootup.bmp`**: Clean bootloader splash (`logo` partition, watermark removed).
 - **`build_60fps_bootanim.py`**: Frame-interpolation and fastoctree quantization generator script.
+
+---
+
+## HDR / Washed-Out Colors & Google Sign-In Fixes (JMSC200A)
+
+### Washed-out colors / HDR stuck on (`hdr_policy=0`)
+
+The stock uboot env passes `hdr_policy=0` (follow sink / always HDR) to the kernel. On an HDR-capable TV this makes HDMI TX send `HDR10-GAMMA_ST2084` even for the SDR home UI, so colors look pale/washed out. `hdr_policy=1` means **follow source / auto**: SDR UI stays SDR and HDR media switches to HDR10.
+
+1. Back up and pull the `env` partition from a rooted STB (`su` may be `/system/bin/phh-su` on this LineageOS build):
+   ```bash
+   adb shell su -c 'dd if=/dev/block/by-name/env of=/sdcard/env_backup.img bs=64k'
+   adb pull /sdcard/env_backup.img env_backup.img
+   ```
+2. Patch every valid 64 KiB uboot env copy (replaces `hdr_policy=0` with `hdr_policy=1`, recomputes CRC32):
+   ```bash
+   python3 scripts/patch_uboot_hdr.py env_backup.img env_hdr_auto.img
+   ```
+3. Push back, verify hash, and reboot:
+   ```bash
+   adb push env_hdr_auto.img /sdcard/env_hdr_auto.img
+   adb shell su -c 'dd if=/sdcard/env_hdr_auto.img of=/dev/block/by-name/env bs=64k conv=fsync; sync'
+   adb reboot
+   ```
+4. Verify after reboot:
+   ```bash
+   adb shell 'cat /sys/class/amhdmitx/amhdmitx0/hdmi_hdr_status'   # expect: SDR on home UI
+   adb shell 'getprop persist.vendor.sys.hdr.state'                 # expect: 2 (MODE_AUTO)
+   adb shell 'settings get global nrdp_platform_capabilities'       # expect: "hdrOutputType":"auto"
+   ```
+   To set the userspace HDR mode manually: `adb shell su -c 'setprop persist.vendor.sys.hdr.state 2'` and set `nrdp_platform_capabilities` JSON to `"hdrOutputType":"auto"` while preserving the other fields. If the TV still looks off, also check its HDMI black-level/range setting (Auto/Limited vs Full) and try `echo 444,8bit > /sys/class/amhdmitx/amhdmitx0/attr`.
+
+### Google sign-in fails ("There was a problem communicating with Google servers")
+
+`jio_stb_optimize` previously forced Private DNS hostname mode to `dns.adguard-dns.com`. When that DoT host is unreachable (common on some ISPs/routers), **all** DNS breaks even though IP connectivity works (`ping 8.8.8.8` succeeds, `ping google.com` says unknown host), and Play Store/GMS sign-in fails.
+
+The module now uses `private_dns_mode=opportunistic` and clears `private_dns_specifier`. To apply it immediately without reflashing:
+```bash
+adb shell 'settings put global private_dns_mode opportunistic; settings delete global private_dns_specifier'
+adb shell 'ping -c2 google.com'   # must resolve now
+```
+Then reopen Play Store -> Sign in; the Google account email/password page should load. To keep AdGuard DNS, only set `private_dns_mode=hostname` + `private_dns_specifier=dns.adguard-dns.com` on networks where that hostname is reachable; otherwise use opportunistic DNS or Systemless Hosts (AdAway).
 
 ---
 
