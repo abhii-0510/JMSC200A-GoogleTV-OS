@@ -3,6 +3,6 @@
     <dimen name="dialog_corner_radius">26dp</dimen>
     <dimen name="control_corner_material">18dp</dimen>
     <dimen name="progress_bar_corner_material">999dp</dimen>
-    <dimen name="seekbar_track_background_height_material">14dp</dimen>
-    <dimen name="seekbar_track_progress_height_material">14dp</dimen>
+    <dimen name="seekbar_track_background_height_material">16dp</dimen>
+    <dimen name="seekbar_track_progress_height_material">16dp</dimen>
 </resources>
