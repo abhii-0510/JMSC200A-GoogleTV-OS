@@ -37,6 +37,10 @@ settings put global animator_duration_scale 0.5
 settings put global private_dns_mode opportunistic
 settings delete global private_dns_specifier >/dev/null 2>&1
 settings put global send_action_app_error 0
+# HDMI CEC volume control makes AudioService strip FLAG_SHOW_UI on TV playback devices, hiding the on-screen volume bar
+settings put global hdmi_control_volume_control_enabled 0
+# Jio remote bridge aborts PAIRING_REQUEST broadcasts for non-Jio devices; keep it disabled so BT remotes can pair
+pm disable-user --user 0 com.jio.remote.btserver >/dev/null 2>&1
 
 # Register firmware screensaver (FranklinDreamService) and disable stay-awake
 settings put secure screensaver_enabled 1

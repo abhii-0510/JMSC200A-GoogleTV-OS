@@ -53,6 +53,10 @@ If you follow this setup on a `JMSC200A`, here are the exact issues encountered 
     - Use **`jio_assistant_mic`** (Katniss + GoogleTTS + `.kl` keylayouts); `jio_stb_optimize/service.sh` automatically re-applies `RECORD_AUDIO`, `GET_USAGE_STATS`, `SYSTEM_ALERT_WINDOW`, and Assistant role permissions after boot.
 11. **Downloads Pausing After Screensaver Activates:**
     - On LineageOS 18.1, `RUN_ANY_IN_BACKGROUND` defaults to `ignore` (`force_bg_check_on_restricted=true`) and Doze sees `mCharging=false`, causing `ActivityManager` to stop background `DownloadService` (e.g., in `TV Bro`) 60s after the screensaver opens. Fixed in `jio_stb_optimize/service.sh` by disabling Doze/App Standby (`dumpsys deviceidle disable`, `app_standby_enabled=0`), setting `force_bg_check_on_restricted=false`, locking `wifi_sleep_policy=2`, and granting `RUN_ANY_IN_BACKGROUND allow` + Doze whitelist to browsers/downloaders.
+12. **Bluetooth Remote Won't Pair / Not Connecting:**
+    - Jio's `com.jio.remote.btserver` (installed/updated via JioStore) intercepts `PAIRING_REQUEST` broadcasts and aborts pairing for non-Jio devices. `jio_stb_optimize/service.sh` re-applies `pm disable-user --user 0 com.jio.remote.btserver` on every boot (re-enable with `pm enable com.jio.remote.btserver`).
+13. **Volume +/- Works but On-Screen Volume Bar Doesn't Appear:**
+    - With HDMI CEC volume control enabled (default), AudioService strips `FLAG_SHOW_UI` for TV playback devices (`mHdmiPlaybackClient != null && mHdmiCecVolumeControlEnabled`), so SystemUI's `VolumeDialogControllerImpl.shouldShowUI()` returns false and no volume panel is shown. `jio_stb_optimize/service.sh` sets `settings put global hdmi_control_volume_control_enabled 0` to restore the volume bar.
 
 ---
 
