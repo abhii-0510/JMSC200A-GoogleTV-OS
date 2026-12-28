@@ -19,3 +19,6 @@ modules/jio_stb_optimize/system/xbin/*
 !modules/jio_stb_optimize/system/xbin/.replace
 modules/jio_stb_optimize/system/media/bootanimation.zip
 modules/jio_stb_optimize/resolution.conf
+
+# Local device backups
+boot/backup_logo_current.img

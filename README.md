@@ -1,228 +1,320 @@
 # JMSC200A Google TV OS (Franklin UI & Magisk Suite)
 
-Complete end-to-end guide, upfront requirements, real-world troubleshooting fixes, systemless **Material 3 Expressive (`Franklin OS / Nuvio`-inspired)** firmware customization, 60 FPS boot animation, Google Cast / Miracast latency & discovery fixes, and Magisk modules for the **Jio Set-Top Box (`JMSC200A` / Amlogic `S905X2` `G12A` / Android 11, 32-bit userspace)**.
+End-to-end setup and customization guide for the **Jio Set-Top Box (`JMSC200A` / Amlogic `S905X2` `G12A` / Android 11, 32-bit userspace)** — LineageOS 18.1 Android TV base, systemless **Material 3 Expressive (Franklin OS)** firmware mods, clean boot branding (no watermark, Google TV animation), HDR/DNS fixes, Google Cast/Miracast fixes, and the Magisk module stack.
 
 ---
 
-## Requirements & Prerequisites (Read Before Starting)
+## Repository Layout
 
-### Hardware Needed
-- **Jio STB Model `JMSC200A`** (Amlogic S905X2 / G12A, 2 GB RAM, 32-bit userspace).
-- **Windows 10/11 PC** with an **Ethernet (LAN) port** (or USB-to-Ethernet adapter) + **Ethernet cable** for initial MicroACS ADB unlock.
-- **4-Pin USB-A-to-A Data Cable** for `fastboot` / `fastbootd` OS flashing (**must have all 4 data pins**; charge-only cables will fail).
-  - **Alternative if you don't have a USB-A-to-A cable:** You can use a standard 4-pin USB Type-C data cable with a **Portronics Type-C to USB-A converter/OTG adapter** (readily available on **Blinkit** / local electronics stores), plugged into your PC/STB data path.
-  - **Use the Blue USB Port:** On `JMSC200A`, the black USB port often fails to enumerate properly for PC flashing — always use the **blue USB port**.
-- **USB Keyboard or Mouse** (recommended temporarily during first boot if the BLE remote hasn't paired yet).
+```text
+.
+├── boot/
+│   ├── bootanimation_60fps.zip    # Clean Google TV boot animation (720x414 @ 60fps)
+│   ├── clean_logo.img             # Clean `logo` partition (watermark removed)
+│   ├── clean_bootup.bmp           # Clean U-Boot/odm_ext bootup splash (watermark removed)
+│   └── build_60fps_bootanim.py    # Generator for bootanimation_60fps.zip
+├── modules/
+│   ├── jio_stb_optimize/          # FranklinSystemExtras, RROs, 60fps bootanim, tuning, Cast/Miracast
+│   ├── jio_google_cast_privapp/   # Pins official Android 11 MediaShell v1.68
+│   ├── jio_assistant_mic/         # Google TV Assistant, GoogleTTS, remote mic keylayouts
+│   ├── jio_remote_remapper/       # Button remapper + BusyBox WebUI (:8080)
+│   └── jio_bt_hires_codecs/       # LDAC / aptX / aptX-HD / AAC over A2DP
+├── scripts/
+│   ├── build_all.ps1              # Builds FranklinSystemExtras + 4 RRO overlays, stages module files
+│   └── patch_uboot_hdr.py         # Patches uboot env hdr_policy=0 -> hdr_policy=1 (CRC32)
+├── src/
+│   ├── franklin_extras/           # FranklinSystemExtras app source
+│   └── overlays/                  # 4 static RRO overlays
+└── README.md
+```
 
-### PC Software Needed
-- **Python 3.10+** (with *Add Python to PATH* checked) — required for `OpenJioSTB-Systemless`.
-- **Android Platform Tools (`adb` & `fastboot`)** + **Google / Amlogic Fastboot USB Drivers** (for Windows Device Manager recognition in fastboot mode).
-- *(Optional, for building APKs/overlays from source)*: JDK 8+ and Android SDK (`build-tools` + `platforms/android-30+`).
-
-### Verified DRM / Hardware Support Status
-- **Widevine L1:** Intact & active out-of-the-box (`securityLevel=L1`, `systemId=26663`, `Widevine CDM 16.0.1@005`, `maxHdcpLevel=HDCP-2.3`, `widevinekeybox` provisioned in `unifykeys`).
-
----
-
-## Known Issues Faced & Already Fixed (Save Yourself Hours)
-
-If you follow this setup on a `JMSC200A`, here are the exact issues encountered during testing and how to handle/avoid them:
-
-1. **Fastboot Not Detecting STB on Windows (`fastboot devices` empty):**
-   - Switch from the **black USB port to the blue USB port**, ensure a true **4-pin data cable**, and install/select the **Android Bootloader Interface / Google USB driver** in Windows Device Manager if the STB shows with a yellow warning icon.
-   - If USB fastboot still refuses on Windows, unlock ADB via Ethernet MicroACS first, then reboot into userspace `fastbootd` (`adb reboot fastboot`).
-2. **Stuck on *"Searching for accessories..."* on First Boot After Flashing LineageOS:**
-   - Fresh LineageOS wipe clears Bluetooth pairings. Pair the Jio BLE remote (pairing button combo) OR plug a **USB mouse/keyboard** into the STB to skip/finish setup, then install `JioBleMic.apk` + `JioKeyMapper.apk`.
-3. **Blurry Display / Wrong Resolution & `wm size` Resetting on Reboot:**
-   - Stock resolution/DPI resets or renders blurry text. Fixed in this suite via **Settings -> Display & Sound -> Display Resolution** (`1080p` / `720p` / `540p`) backed by `SysExec` + `ram_watch.sh` (`resolution.conf`) so your choice persists across reboots.
-4. **USB Pen Drive Not Detecting (NTFS / exFAT Drives):**
-   - LineageOS SELinux denies `vold`, `sgdisk`, `fsck_untrusted`, and `blkid_untrusted` access on block devices/FUSE/exFAT. Fixed cleanly in `jio_stb_optimize/sepolicy.rule`.
-5. **Netflix Error `-14` / *"This device is not optimised for Netflix"*:**
-   - Custom ROM props break Netflix allowlisting. Fixed in `jio_stb_optimize/post-fs-data.sh` via `resetprop` (`ro.nrdp.modelgroup=JMSC200A`, `ro.nrdp.validation=ninja_8`, stock build fingerprint, `ro.boot.verifiedbootstate=green`, `ro.debuggable=0`).
-6. **Magisk *"su binary not from Magisk"* Warning / Boot Hang After Multiple Reboots:**
-   - Never mix third-party root binaries with Magisk; keep only official `topjohnwu/Magisk`. Avoid leaving conflicting scripts in `/system/xbin/su`. Keep `jio_bootloop_protector` installed if experimenting with extra modules.
-7. **High RAM Usage, UI Stutter & Background AdBlocker Getting Killed:**
-   - With 2 GB RAM, heavy caching stutters the UI and kills background DNS/adblock tools. `jio_stb_optimize` tunes ZRAM/VM (`vm.swappiness=100`), limits `max_cached_processes=6`, sets `0.5` animation scales, uses opportunistic Private DNS (no hardcoded DoT host that can break DNS/sign-in), and supports Magisk **Systemless Hosts** (AdAway root mode) so RAM cleanup never breaks adblocking.
-8. **Google Cast Disappearing / Play Store Breaking Cast (`castauth` error) / Late Discovery / Miracast Lag:**
-   - **Play Store Auto-Update Bug:** Play Store updates `MediaShell` to `3.74`, which fails on Android 11 TV (`com.google.android.gms.castauth.service.START` / virtual device check). `jio_google_cast_privapp` pins official Android 11 compatible **`MediaShell v1.68`** and removes broken `/data/app` updates cleanly.
-   - **SELinux `wpa_cli` Timeout:** `hal_wifi_supplicant_default` lacked `sendto` permission to `magisk` `unix_dgram_socket`, causing 10s `wpa_cli` timeouts that starved Wi-Fi/P2P discovery. Fixed in `sepolicy.rule` + `magiskpolicy --live`.
-   - **Realtek `rtl88x2es` `tpt_mode` Scan Block:** Setting `tpt_mode=1` silently sets `scan_deny=1` in the `rtl88x2es` driver, blocking P2P/Wi-Fi scans when idle! `miracast_wfd_helper.sh` keeps `tpt_mode=0` / `scan_deny=0` + `power_save off` when idle for instant discovery, and enables `tpt_mode=1` + `performance` governor **only during active Miracast (`p2p-p2p0`)**.
-9. **No "Settings" App Tile in Third-Party Launchers + White Header / Unreadable Toast Contrast:**
-   - `com.android.tv.settings` (`TwoPanelSettingsOverlay`) has no `LEANBACK_LAUNCHER` category, so custom launchers don't show a Settings tile. `FranklinSystemExtras` exposes `.TvSettingsActivity` with `LEANBACK_LAUNCHER`, while `TvSettingsResolutionOverlay` + `FrameworksResFranklinOverlay` fix white preference header blocks (`#00000000`) and toast text contrast (`#F2F5F6FA`).
-10. **Voice Remote Mic / Google Assistant Not Responding:**
-    - Use **`jio_assistant_mic`** (Katniss + GoogleTTS + `.kl` keylayouts); `jio_stb_optimize/service.sh` automatically re-applies `RECORD_AUDIO`, `GET_USAGE_STATS`, `SYSTEM_ALERT_WINDOW`, and Assistant role permissions after boot.
-11. **Downloads Pausing After Screensaver Activates:**
-    - On LineageOS 18.1, `RUN_ANY_IN_BACKGROUND` defaults to `ignore` (`force_bg_check_on_restricted=true`) and Doze sees `mCharging=false`, causing `ActivityManager` to stop background `DownloadService` (e.g., in `TV Bro`) 60s after the screensaver opens. Fixed in `jio_stb_optimize/service.sh` by disabling Doze/App Standby (`dumpsys deviceidle disable`, `app_standby_enabled=0`), setting `force_bg_check_on_restricted=false`, locking `wifi_sleep_policy=2`, and granting `RUN_ANY_IN_BACKGROUND allow` + Doze whitelist to browsers/downloaders.
-12. **Bluetooth Remote Won't Pair / Not Connecting:**
-    - Jio's `com.jio.remote.btserver` (installed/updated via JioStore) intercepts `PAIRING_REQUEST` broadcasts and aborts pairing for non-Jio devices. `jio_stb_optimize/service.sh` re-applies `pm disable-user --user 0 com.jio.remote.btserver` on every boot (re-enable with `pm enable com.jio.remote.btserver`).
-13. **Volume +/- Works but On-Screen Volume Bar Doesn't Appear:**
-    - With HDMI CEC volume control enabled (default), AudioService strips `FLAG_SHOW_UI` for TV playback devices (`mHdmiPlaybackClient != null && mHdmiCecVolumeControlEnabled`), so SystemUI's `VolumeDialogControllerImpl.shouldShowUI()` returns false and no volume panel is shown. `jio_stb_optimize/service.sh` sets `settings put global hdmi_control_volume_control_enabled 0` to restore the volume bar.
+Generated build output (`build/`, `out/`, `rro/`), APKs/SOs staged inside modules, and local backups are gitignored.
 
 ---
 
-## Complete Installation Flow (Bootloader Unlock -> Android TV OS -> Franklin Firmware & Magisk)
+## Requirements & Prerequisites
 
-### Phase 1: Unlock Bootloader, SELinux Permissive & Root (`OpenJioSTB-Systemless`)
-Full credit to **[themayankraut / OpenJioSTB-Systemless](https://github.com/themayankraut/OpenJioSTB-Systemless)** (built on **[Housekeeping-PoC](https://github.com/JFC-Group/Housekeeping-PoC)** and **[Magisk](https://github.com/topjohnwu/Magisk)**) for the JMSC200A bootloader unlock and systemless rooting toolkit:
+### Hardware
+- **Jio STB `JMSC200A`** (Amlogic S905X2 / G12A, 2 GB RAM, 32-bit userspace).
+- **Windows 10/11 PC** with an **Ethernet port** (or USB-to-Ethernet adapter) + Ethernet cable for the initial MicroACS ADB unlock.
+- **4-pin USB-A-to-A data cable** for `fastboot`/`fastbootd` flashing (charge-only cables fail).
+  - No USB-A-to-A cable? A 4-pin USB Type-C data cable + USB-A OTG adapter works.
+  - **Use the blue USB port** — the black port often fails to enumerate for PC flashing.
+- **USB keyboard or mouse** (recommended for first boot until the BLE remote is paired).
 
-1. **Ethernet ADB Unlock (MicroACS):** Connect STB to Windows PC via Ethernet, run `start_toolkit.bat` (`OpenJioSTB-Systemless` WebUI at `http://127.0.0.1:8766`), start MicroACS (`JMS` series), power-cycle STB, and connect ADB over Ethernet (`192.168.10.2:5555`).
-2. **Stage 1 — Unlock Bootloader & Permissive:** Sets bootloader lock state (`lock=10100000`), `EnableSelinux=permissive`, and enables USB OTG via `CVE-2024-31317` + `bootenv.jar`.
-3. **Stage 2 — Backup Stock Partitions:** Always back up stock `boot<slot>.img`, `bootup.bmp`, and `logo.img` before flashing anything.
-4. **Stage 3 — Magisk Root & Clean Boot Logo:** Patches boot image with Magisk (`KEEPVERITY=true`) and flashes a clean watermark-free bootloader splash (`boot/clean_logo.img` included in this repo).
-   - The `logo` partition alone is not enough: U-Boot also loads `/mnt/vendor/odm_ext/logo_files/bootup.bmp`. Replace both, or the watermark returns on boot:
-     ```bash
-     fastboot flash logo boot/clean_logo.img
-     adb root
-     adb push boot/clean_bootup.bmp /data/local/tmp/bootup.bmp
-     adb shell 'mount -o rw,remount /mnt/vendor/odm_ext && cp /data/local/tmp/bootup.bmp /mnt/vendor/odm_ext/logo_files/bootup.bmp && chmod 644 /mnt/vendor/odm_ext/logo_files/bootup.bmp && sync && mount -o ro,remount /mnt/vendor/odm_ext'
-     ```
+### PC Software
+- **Python 3.10+** (with *Add Python to PATH*) — required by `OpenJioSTB-Systemless`.
+- **Android Platform Tools** (`adb`, `fastboot`) + **Google/Amlogic Fastboot USB Drivers** on Windows.
+- **JDK 8+ and Android SDK** (`build-tools` + `platforms/android-30+`) — only needed to build APKs/overlays from source.
 
----
-
-### Phase 2: Base Android TV Firmware (`JMSC200A-lineage-os-tv` — LineageOS 18.1 ATV)
-Full credit to **[usefulnpc / JMSC200A-lineage-os-tv](https://github.com/usefulnpc/JMSC200A-lineage-os-tv)** for porting **LineageOS 18.1 Android TV (Android 11)** to the Jio `JMSC200A`:
-
-#### What the LineageOS 18.1 ATV Firmware Includes
-- **Dynamic Logical Partitions (`partitions/los18_atv/`):** `system_b.img`, `product_b.img`, and `system_ext_b.img` (pure Android TV 11 AOSP/LineageOS without Jio stock bloatware).
-- **Verified Boot & Kernel Images (`partitions/` & `data/`):** `vbmeta_b.img`, `vbmeta_system_b.img`, `vendor_boot_b.img`, `boot_stock.img`, and `boot_magisk_patched.img` (keep Magisk root across OS install).
-- **Cross-Platform Fastbootd Flashers:** `install_lostv.bat` / `install_lostv.ps1` (Windows) and `install_lostv.sh` (Linux/macOS).
-- **Google Apps & Jio BLE Remote Helpers:** `MindTheGapps-ATV-Magisk.zip` (Play Store & GMS), `apks/JioBleMic.apk` (voice/mic service), and `apks/JioKeyMapper.apk` (accessibility remote hotkey mapper).
-
-#### How It Was Installed
-1. Connect the **blue USB port** (4-pin data cable) and boot the unlocked `JMSC200A` into `fastboot` / `fastbootd` (with `adb` & `fastboot` Platform Tools installed).
-2. Run **`install_lostv.bat`** (which calls `install_lostv.ps1`):
-   - Enters `fastbootd` (`fastboot reboot fastboot`) and cancels pending Virtual A/B snapshots (`snapshot-update cancel`, `delete-logical-partition system_b-cow`).
-   - Disables AVB/verity on `vbmeta_b` and `vbmeta_system_b` (`--disable-verity --disable-verification`).
-   - Flashes stock `vendor_boot_b` and `boot_b` (or `boot_magisk_patched.img` to keep Magisk root).
-   - Resizes and flashes logical partitions `system_b.img`, `product_b.img`, and `system_ext_b.img`.
-   - Reboots into recovery to **Wipe data / Factory reset** on first boot from stock JioOS.
-3. **Post-Boot Remote & GApps Setup:**
-   ```bash
-   adb install -r -g apks/JioKeyMapper.apk
-   adb install -r -g apks/JioBleMic.apk
-   adb shell pm grant com.helper.jiokeys android.permission.READ_LOGS
-   adb shell settings put secure enabled_accessibility_services com.helper.jiokeys/com.helper.jiokeys.KeyMapperService
-   adb shell settings put secure accessibility_enabled 1
-   adb shell settings put secure voice_recognition_service com.helper.jioblemic/.JioRecognitionService
-   ```
+### Verified Hardware Status
+- **Widevine L1** intact out of the box (`securityLevel=L1`, `systemId=26663`, Widevine CDM `16.0.1@005`, `maxHdcpLevel=HDCP-2.3`, `widevinekeybox` provisioned in `unifykeys`).
 
 ---
 
-### Phase 3: Installed Magisk Modules (Full Stack)
+## Quick Install Checklist
 
-All custom modules below are active on the STB. Ready-to-flash ZIPs for our custom/modified modules are hosted under **[GitHub Releases (v1.0)](https://github.com/abhii-0510/JMSC200A-GoogleTV-OS/releases)**:
-
-| Module | ID | Author / Source | What It Does | Download / Install |
-| :--- | :--- | :--- | :--- | :--- |
-| **Jio STB Optimizer + Franklin Extras** | `jio_stb_optimize` | This Repo (`local`) | Systemless **FranklinSystemExtras** M3E app, 4 RRO overlays, **60 FPS Google TV boot animation**, live Display Resolution IPC (`ram_watch.sh`), ZRAM/VM tuning, Netflix JMSC200A props spoof (`post-fs-data.sh`), USB NTFS/exFAT SELinux rules, and **Google Cast / Miracast low-latency + instant discovery fix** (`miracast_wfd_helper.sh` + `sepolicy.rule`). | [Release v1.0](https://github.com/abhii-0510/JMSC200A-GoogleTV-OS/releases/tag/v1.0) |
-| **Google Cast Priv-App (Official 1.68)** | `jio_google_cast_privapp` | This Repo (`local`) | Mounts Android 11 compatible official `MediaShell v1.68` (`410410110`) as `/product/priv-app/MediaShell` and keeps `CastReceiverService` running cleanly without force-stopping healthy sessions. | [Release v1.0](https://github.com/abhii-0510/JMSC200A-GoogleTV-OS/releases/tag/v1.0) |
-| **Google Assistant & Remote Mic** | `jio_assistant_mic` | `themayankraut` | Systemless Google TV Assistant (`Katniss`), `GoogleTTS`, headless `AtvRemoteService`, and 10 Jio STB remote mic `.kl` keylayout profiles. | [Release v1.0](https://github.com/abhii-0510/JMSC200A-GoogleTV-OS/releases/tag/v1.0) |
-| **Universal Remote Remapper** | `jio_remote_remapper` | `themayankraut` | Real-time remote button remapper (`hotkeys_daemon.sh`) with Triple-Tap-to-Map and BusyBox WebUI (`http://<STB_IP>:8080`). | [Release v1.0](https://github.com/abhii-0510/JMSC200A-GoogleTV-OS/releases/tag/v1.0) |
-| **Hi-Res Bluetooth Audio Codecs** | `jio_bt_hires_codecs` | `themayankraut` | Disables hardware A2DP offload to unlock Sony LDAC (990/660/330 kbps), aptX, aptX-HD, and AAC over Bluetooth A2DP. | [Release v1.0](https://github.com/abhii-0510/JMSC200A-GoogleTV-OS/releases/tag/v1.0) |
-| **MindTheGapps Android 11 ATV** | `mindthegapps-atv11` | `MindTheGapps` / `usefulnpc` / `themayankraut` | Systemless Android 11 TV Google Play Store (`Tubesky`), GMS Core, and GSF (`SetupWraith` stripped so boot is never hijacked). | `usefulnpc` / `OpenJioSTB` Releases |
-| **Systemless Hosts** | `hosts` | `Magisk` (Built-in) | Magisk built-in systemless `/etc/hosts` support used for root-mode adblocking (AdAway). | Magisk App -> Settings -> Enable Systemless Hosts |
+1. Unlock bootloader / enable permissive SELinux / root via [OpenJioSTB-Systemless](#phase-1-bootloader-unlock-permissive-selinux--root).
+2. Flash LineageOS 18.1 Android TV base with [Phase 2](#phase-2-base-android-tv-firmware-lineageos-181-atv).
+3. Apply clean boot branding (see [Boot Branding](#boot-branding-clean-logo--google-tv-animation)).
+4. Install Magisk modules from [Phase 3](#phase-3-magisk-modules) / GitHub Releases.
+5. Build and push Franklin firmware files with `scripts/build_all.ps1` (see [Building From Source](#building-from-source)).
+6. Apply HDR and Private DNS fixes if needed (see [HDR / DNS / Cast Fixes](#hdr--dns--cast-fixes)).
 
 ---
 
-## Franklin OS Firmware Components in This Repo
+## Boot Branding: Clean Logo + Google TV Animation
 
-### 1. Firmware System App (`src/franklin_extras` -> `FranklinSystemExtras.apk`)
+The stock STB shows a `-themayankraut` watermark in **two** places during boot and a LineageOS Android TV boot animation. This repo replaces all of them.
+
+### 1. Clean boot logo (both locations required)
+
+U-Boot reads the `logo` partition **and** `/mnt/vendor/odm_ext/logo_files/bootup.bmp`. Replacing only one leaves the watermark visible on some boot stages.
+
+Back up stock partitions first (from a rooted STB; `su` may be `/system/bin/phh-su` on some builds):
+
+```bash
+adb shell 'su -c "dd if=/dev/block/by-name/logo of=/sdcard/logo_backup.img bs=64k"'
+adb pull /sdcard/logo_backup.img logo_backup.img
+adb shell 'su -c "cp /mnt/vendor/odm_ext/logo_files/bootup.bmp /sdcard/bootup_backup.bmp"'
+adb pull /sdcard/bootup_backup.bmp bootup_backup.bmp
+```
+
+Flash the clean logo partition:
+
+```bash
+fastboot flash logo boot/clean_logo.img
+```
+
+Replace the odm_ext splash (requires root ADB):
+
+```bash
+adb root
+adb push boot/clean_bootup.bmp /data/local/tmp/bootup.bmp
+adb shell 'mount -o rw,remount /mnt/vendor/odm_ext && \
+  cp /data/local/tmp/bootup.bmp /mnt/vendor/odm_ext/logo_files/bootup.bmp && \
+  chmod 644 /mnt/vendor/odm_ext/logo_files/bootup.bmp && \
+  sync && mount -o ro,remount /mnt/vendor/odm_ext'
+```
+
+Verify after reboot:
+
+```bash
+adb shell 'md5sum /dev/block/by-name/logo /mnt/vendor/odm_ext/logo_files/bootup.bmp'
+# logo:              c68e69bbdc8b89a788a594a1d90adbd2
+# odm_ext bootup:    76050a042089b5b7c35b80e255d31c44
+```
+
+### 2. Clean Google TV boot animation
+
+`boot/bootanimation_60fps.zip` is the clean **Google TV** animation (`720x414 @ 60fps`, 276 frames, no watermark). It is staged into the Magisk module at `modules/jio_stb_optimize/system/media/bootanimation.zip` by `scripts/build_all.ps1`, which overrides `/system/media/bootanimation.zip` systemlessly.
+
+To install it manually on a rooted STB:
+
+```bash
+adb root
+adb push boot/bootanimation_60fps.zip /data/local/tmp/bootanimation.zip
+adb shell 'mkdir -p /data/adb/modules/jio_stb_optimize/system/media && \
+  cp /data/local/tmp/bootanimation.zip /data/adb/modules/jio_stb_optimize/system/media/bootanimation.zip && \
+  chmod 644 /data/adb/modules/jio_stb_optimize/system/media/bootanimation.zip && sync'
+adb reboot
+```
+
+Verify the active file after reboot:
+
+```bash
+adb shell 'md5sum /system/media/bootanimation.zip'
+# expected: 9c93c73df1722304f3a5fdd16b7b668f
+```
+
+> The old LineageOS animation with watermark is only an inactive backup at `/data/local/tmp/old_modules_backup/jio_stb_core/system/media/bootanimation.zip`. Delete that folder if you want no copy left on the device.
+
+### Rebuilding the animation (optional)
+
+```bash
+python3 boot/build_60fps_bootanim.py [src_dir] [out_dir] [zip_path]
+```
+
+Defaults: `boot/lottie_bootanim_src` -> `boot/lottie_bootanim_60fps` -> `boot/bootanimation_60fps.zip`.
+
+---
+
+## Phase 1: Bootloader Unlock, Permissive SELinux & Root
+
+Credit: **[themayankraut / OpenJioSTB-Systemless](https://github.com/themayankraut/OpenJioSTB-Systemless)** (built on **[Housekeeping-PoC](https://github.com/JFC-Group/Housekeeping-PoC)** and **[Magisk](https://github.com/topjohnwu/Magisk)**).
+
+1. **Ethernet ADB unlock (MicroACS):** Connect STB to PC via Ethernet, run `start_toolkit.bat` (WebUI `http://127.0.0.1:8766`), start MicroACS (`JMS` series), power-cycle the STB, and connect ADB at `192.168.10.2:5555`.
+2. **Stage 1 — Unlock & permissive:** sets bootloader lock state (`lock=10100000`), `EnableSelinux=permissive`, enables USB OTG via `CVE-2024-31317` + `bootenv.jar`.
+3. **Stage 2 — Backup stock partitions:** always back up `boot<slot>.img`, `bootup.bmp`, and `logo.img` before flashing.
+4. **Stage 3 — Magisk root:** patch the boot image with Magisk (`KEEPVERITY=true`), flash it, and install the clean boot logo as described in [Boot Branding](#boot-branding-clean-logo--google-tv-animation).
+
+---
+
+## Phase 2: Base Android TV Firmware (LineageOS 18.1 ATV)
+
+Credit: **[usefulnpc / JMSC200A-lineage-os-tv](https://github.com/usefulnpc/JMSC200A-lineage-os-tv)** (LineageOS 18.1 Android TV port).
+
+### Included in the base firmware
+- **Dynamic logical partitions (`partitions/los18_atv/`):** `system_b.img`, `product_b.img`, `system_ext_b.img`.
+- **Verified boot & kernel images:** `vbmeta_b.img`, `vbmeta_system_b.img`, `vendor_boot_b.img`, `boot_stock.img`, `boot_magisk_patched.img`.
+- **Cross-platform fastbootd flashers:** `install_lostv.bat` / `install_lostv.ps1` (Windows), `install_lostv.sh` (Linux/macOS).
+- **GApps & Jio remote helpers:** `MindTheGapps-ATV-Magisk.zip`, `apks/JioBleMic.apk`, `apks/JioKeyMapper.apk`.
+
+### Installation
+1. Connect the **blue USB port** with a 4-pin data cable and boot the unlocked STB into `fastboot`/`fastbootd`.
+2. Run `install_lostv.bat` (or `install_lostv.sh`):
+   - enters `fastbootd` and cancels pending Virtual A/B snapshots;
+   - disables AVB/verity on `vbmeta_b` and `vbmeta_system_b`;
+   - flashes `vendor_boot_b` and `boot_b` (or `boot_magisk_patched.img` to keep root);
+   - resizes and flashes `system_b.img`, `product_b.img`, `system_ext_b.img`;
+   - reboots to recovery for **Wipe data / Factory reset** on first boot from stock JioOS.
+3. Post-boot remote/GApps setup:
+
+```bash
+adb install -r -g apks/JioKeyMapper.apk
+adb install -r -g apks/JioBleMic.apk
+adb shell pm grant com.helper.jiokeys android.permission.READ_LOGS
+adb shell settings put secure enabled_accessibility_services com.helper.jiokeys/com.helper.jiokeys.KeyMapperService
+adb shell settings put secure accessibility_enabled 1
+adb shell settings put secure voice_recognition_service com.helper.jioblemic/.JioRecognitionService
+```
+
+---
+
+## Phase 3: Magisk Modules
+
+Ready-to-flash ZIPs for the custom/modified modules are under **[GitHub Releases (v1.0)](https://github.com/abhii-0510/JMSC200A-GoogleTV-OS/releases/tag/v1.0)**.
+
+| Module | ID | Source | What it does |
+| :--- | :--- | :--- | :--- |
+| **Jio STB Optimizer + Franklin Extras** | `jio_stb_optimize` | This repo | Systemless **FranklinSystemExtras**, 4 RRO overlays, **60fps Google TV boot animation**, live resolution IPC (`ram_watch.sh`), ZRAM/VM tuning, Netflix props spoof, USB NTFS/exFAT SELinux rules, HDR→SDR tone-map fix, Cast/Miracast latency + discovery fix. |
+| **Google Cast Priv-App** | `jio_google_cast_privapp` | This repo | Pins official Android 11 compatible **MediaShell v1.68** (`410410110`) at `/product/priv-app/MediaShell`; removes broken `/data/app` updates. |
+| **Google Assistant & Remote Mic** | `jio_assistant_mic` | `themayankraut` | Systemless Google TV Assistant (`Katniss`), `GoogleTTS`, headless `AtvRemoteService`, 10 Jio remote mic `.kl` keylayouts. |
+| **Universal Remote Remapper** | `jio_remote_remapper` | `themayankraut` | Real-time button remapper (`hotkeys_daemon.sh`) with Triple-Tap-to-Map and BusyBox WebUI at `http://<STB_IP>:8080`. |
+| **Hi-Res Bluetooth Codecs** | `jio_bt_hires_codecs` | `themayankraut` | Disables hardware A2DP offload to unlock LDAC (990/660/330 kbps), aptX, aptX-HD, AAC over Bluetooth. |
+| **MindTheGapps Android 11 ATV** | `mindthegapps-atv11` | `MindTheGapps` / `usefulnpc` / `themayankraut` | Systemless Play Store, GMS Core, GSF (`SetupWraith` stripped so boot isn't hijacked). |
+| **Systemless Hosts** | `hosts` | Magisk built-in | Enables `/etc/hosts` adblocking (AdAway root mode). Enable in Magisk App → Settings → Systemless Hosts. |
+
+---
+
+## Franklin OS Firmware Components
+
+### 1. Firmware system app (`src/franklin_extras` -> `FranklinSystemExtras.apk`)
 Installed systemlessly as `/system_ext/priv-app/FranklinSystemExtras/FranklinSystemExtras.apk` (`com.jio.franklin.extras`):
-- **`TvSettingsActivity`**: Exposes **TV Settings** (`com.android.tv.settings.MainSettings`) as a `LEANBACK_LAUNCHER` app tile for third-party launchers.
-- **`QuickSettingsActivity`**: Firmware-level Franklin M3E Quick Settings sheet (Display & Resolution, Wi-Fi, Bluetooth, Accessibility, Volume slider, Launcher settings, TV Settings, Optimize RAM, System sounds, Screensaver, Lullaby timer, Sleep, Restart).
-- **`DisplayResolutionActivity`**: Live `1080p` / `720p` / `540p` display resolution + DPI switcher wired via `SysExec` IPC to root daemon `ram_watch.sh` (`resolution.conf`) so resolution persists cleanly across reboots and resets.
-- **`FranklinDreamService`**: Full-screen Ambient screensaver (`DreamService`) with edge-to-edge artwork (`CENTER_CROP` + subtle Ken Burns pan/zoom), Material 3 Expressive **`ScallopedClockView`**, date pill, and quote bar.
-- **`RecentsActivity`**: Hardware-friendly TV Recent Apps switcher with 1-click app kill.
 
-### 2. Framework & SystemUI RRO Overlays (`src/overlays`)
-Four static RRO overlays under `/product/overlay/`:
-- **`FrameworksResFranklinOverlay`**: Dark/light M3E surface palette and crisp `#F2F5F6FA` light `toast_frame.xml` pill so dark framework toast text reads clearly.
-- **`SystemUIFranklinOverlay`**: Rounded `#FFF5F6FA` tooltips, volume panel (`volume_tool_tip_rounded_bg.xml`), and accent tint selector (`#34D399`).
-- **`TvSettingsResolutionOverlay`**: Integrates **Display Resolution (`com.jio.franklin.extras.DisplayResolutionActivity`)** directly inside Android TV Settings -> Display & Sound, removes the white preference header block (`tp_preference_brand_color` = `#00000000`), and applies crisp unfocused/focused row contrast (`preference_item_background.xml`).
-- **`SettingsProviderFranklinOverlay`**: Firmware default overrides (`screensaver`, animation scales, stay-awake defaults).
+- **`TvSettingsActivity`** — exposes TV Settings as a `LEANBACK_LAUNCHER` tile for third-party launchers.
+- **`QuickSettingsActivity`** — Franklin M3E quick settings sheet (resolution, Wi-Fi, Bluetooth, accessibility, volume, launcher settings, TV Settings, RAM optimizer, sounds, screensaver, lullaby timer, sleep, restart).
+- **`DisplayResolutionActivity`** — live `1080p` / `720p` / `540p` + DPI switcher via `SysExec` IPC to `ram_watch.sh` (`resolution.conf`), persistent across reboots.
+- **`FranklinDreamService`** — full-screen ambient screensaver with Ken Burns pan/zoom, M3E `ScallopedClockView`, date pill, quote bar.
+- **`RecentsActivity`** — hardware-friendly recent apps switcher with one-click app kill.
 
-### 3. Boot Experience (`boot/`)
-- **`bootanimation_60fps.zip`**: `720x414 @ 60fps` interpolated Lottie-style Google TV boot animation (`part0`: 120 frames, `part1`: 129 frames, `part2`: 27 frames).
-- **`clean_logo.img` / `clean_bootup.bmp`**: Clean bootloader splash, watermark removed. Flash `clean_logo.img` to the `logo` partition **and** copy `clean_bootup.bmp` to `/mnt/vendor/odm_ext/logo_files/bootup.bmp` (both are read during boot).
-- **`build_60fps_bootanim.py`**: Frame-interpolation and fastoctree quantization generator script.
+### 2. RRO overlays (`src/overlays`)
+Four static RRO overlays installed under `/product/overlay/`:
+
+- **`FrameworksResFranklinOverlay`** — M3E dark/light surface palette and readable light toast pill (`#F2F5F6FA`).
+- **`SystemUIFranklinOverlay`** — rounded tooltips, volume panel, `#34D399` accent tint.
+- **`TvSettingsResolutionOverlay`** — adds Display Resolution inside Settings → Display & Sound, removes white preference header, improves row contrast.
+- **`SettingsProviderFranklinOverlay`** — firmware defaults for screensaver, animation scales, stay-awake.
 
 ---
 
-## HDR / Washed-Out Colors & Google Sign-In Fixes (JMSC200A)
+## HDR / DNS / Cast Fixes
 
 ### Washed-out colors / HDR stuck on (`hdr_policy=0`)
 
-The stock uboot env passes `hdr_policy=0` (follow sink / always HDR) to the kernel. On an HDR-capable TV this makes HDMI TX send `HDR10-GAMMA_ST2084` even for the SDR home UI, so colors look pale/washed out. `hdr_policy=1` means **follow source / auto**: SDR UI stays SDR and HDR media switches to HDR10.
-
-1. Back up and pull the `env` partition from a rooted STB (`su` may be `/system/bin/phh-su` on this LineageOS build):
-   ```bash
-   adb shell su -c 'dd if=/dev/block/by-name/env of=/sdcard/env_backup.img bs=64k'
-   adb pull /sdcard/env_backup.img env_backup.img
-   ```
-2. Patch every valid 64 KiB uboot env copy (replaces `hdr_policy=0` with `hdr_policy=1`, recomputes CRC32):
-   ```bash
-   python3 scripts/patch_uboot_hdr.py env_backup.img env_hdr_auto.img
-   ```
-3. Push back, verify hash, and reboot:
-   ```bash
-   adb push env_hdr_auto.img /sdcard/env_hdr_auto.img
-   adb shell su -c 'dd if=/sdcard/env_hdr_auto.img of=/dev/block/by-name/env bs=64k conv=fsync; sync'
-   adb reboot
-   ```
-4. Verify after reboot:
-   ```bash
-   adb shell 'cat /sys/class/amhdmitx/amhdmitx0/hdmi_hdr_status'   # expect: SDR on home UI
-   adb shell 'getprop persist.vendor.sys.hdr.state'                 # expect: 2 (MODE_AUTO)
-   adb shell 'settings get global nrdp_platform_capabilities'       # expect: "hdrOutputType":"auto"
-   ```
-   To set the userspace HDR mode manually: `adb shell su -c 'setprop persist.vendor.sys.hdr.state 2'` and set `nrdp_platform_capabilities` JSON to `"hdrOutputType":"auto"` while preserving the other fields. If the TV still looks off, also check its HDMI black-level/range setting (Auto/Limited vs Full). For RGB output use `echo rgb,8bit > /sys/class/amhdmitx/amhdmitx0/attr` (`444,8bit` is YUV 4:4:4, not RGB).
-
-### Washed-out HDR video on monitors that falsely advertise HDR10
-
-Some budget monitors (e.g. Billion 27QHDMIBNN53P) advertise `SMPTE ST 2084: 1` in EDID (`cat /sys/class/amhdmitx/amhdmitx0/hdr_cap`) but cannot display PQ. With `hdr_policy` 0 or 1 the box passes HDR10 through to such a sink, so SDR looks fine but HDR video looks washed out. `jio_stb_optimize/service.sh` now forces HDR→SDR tone mapping on the box at boot (5.4 kernel paths under `/sys/module/aml_media/parameters`):
+Stock uboot env passes `hdr_policy=0` (follow sink / always HDR), making the SDR UI look washed out on HDR sinks. Patch it to `hdr_policy=1` (follow source / auto):
 
 ```bash
-adb shell su -c 'cd /sys/module/aml_media/parameters; echo N > dolby_vision_enable; echo 1 > hdr_mode; echo 1 > force_output; echo 2 > hdr_policy'
-adb shell 'cat /sys/class/amhdmitx/amhdmitx0/hdmi_hdr_status'   # expect: SDR, even during HDR playback
+# Backup env
+adb shell 'su -c "dd if=/dev/block/by-name/env of=/sdcard/env_backup.img bs=64k"'
+adb pull /sdcard/env_backup.img env_backup.img
+
+# Patch (replaces hdr_policy=0 -> 1, recomputes CRC32)
+python3 scripts/patch_uboot_hdr.py env_backup.img env_hdr_auto.img
+
+# Flash and reboot
+adb push env_hdr_auto.img /sdcard/env_hdr_auto.img
+adb shell 'su -c "dd if=/sdcard/env_hdr_auto.img of=/dev/block/by-name/env bs=64k conv=fsync; sync"'
+adb reboot
 ```
 
-This disables Dolby Vision and HDR10 passthrough. On a real HDR TV, remove that block from `service.sh` (or `echo 1 > hdr_policy; echo 0 > force_output; echo 2 > hdr_mode`) to get HDR10 output again.
+Verify after reboot:
 
-### Google sign-in fails ("There was a problem communicating with Google servers")
+```bash
+adb shell 'cat /sys/class/amhdmitx/amhdmitx0/hdmi_hdr_status'   # SDR on home UI
+adb shell 'getprop persist.vendor.sys.hdr.state'                 # 2 (MODE_AUTO)
+adb shell 'settings get global nrdp_platform_capabilities'       # "hdrOutputType":"auto"
+```
 
-`jio_stb_optimize` previously forced Private DNS hostname mode to `dns.adguard-dns.com`. When that DoT host is unreachable (common on some ISPs/routers), **all** DNS breaks even though IP connectivity works (`ping 8.8.8.8` succeeds, `ping google.com` says unknown host), and Play Store/GMS sign-in fails.
+Manual userspace HDR mode: `adb shell su -c 'setprop persist.vendor.sys.hdr.state 2'` and set `nrdp_platform_capabilities` JSON `"hdrOutputType":"auto"` while preserving other fields. For RGB output use `echo rgb,8bit > /sys/class/amhdmitx/amhdmitx0/attr` (`444,8bit` is YUV 4:4:4).
 
-The module now uses `private_dns_mode=opportunistic` and clears `private_dns_specifier`. To apply it immediately without reflashing:
+### Monitors that falsely advertise HDR10
+
+Some budget monitors advertise `SMPTE ST 2084: 1` in EDID but cannot display PQ. `jio_stb_optimize/service.sh` forces HDR→SDR tone mapping at boot:
+
+```bash
+adb shell 'su -c "cd /sys/module/aml_media/parameters; echo N > dolby_vision_enable; echo 1 > hdr_mode; echo 1 > force_output; echo 2 > hdr_policy"'
+adb shell 'cat /sys/class/amhdmitx/amhdmitx0/hdmi_hdr_status'   # SDR, even during HDR playback
+```
+
+This disables Dolby Vision and HDR10 passthrough. On a real HDR TV, remove that block from `service.sh` (or `echo 1 > hdr_policy; echo 0 > force_output; echo 2 > hdr_mode`).
+
+### Google sign-in fails ("problem communicating with Google servers")
+
+`jio_stb_optimize` previously forced Private DNS hostname mode to `dns.adguard-dns.com`. If that DoT host is unreachable, all DNS breaks even though IP connectivity works (`ping 8.8.8.8` works, `ping google.com` fails).
+
+The module now uses `private_dns_mode=opportunistic` and clears `private_dns_specifier`. Apply immediately without reflashing:
+
 ```bash
 adb shell 'settings put global private_dns_mode opportunistic; settings delete global private_dns_specifier'
-adb shell 'ping -c2 google.com'   # must resolve now
+adb shell 'ping -c2 google.com'
 ```
-Then reopen Play Store -> Sign in; the Google account email/password page should load. To keep AdGuard DNS, only set `private_dns_mode=hostname` + `private_dns_specifier=dns.adguard-dns.com` on networks where that hostname is reachable; otherwise use opportunistic DNS or Systemless Hosts (AdAway).
+
+Keep AdGuard DNS only on networks where its hostname is reachable; otherwise use opportunistic DNS or Systemless Hosts (AdAway).
 
 ---
 
-## Building From Source (Windows / PowerShell)
+## Known Issues & Fixes
 
-Requirements: JDK 8+, Android SDK (`build-tools` + `platforms/android-30+`).
+1. **Fastboot doesn't see the STB on Windows** — use the blue USB port, a 4-pin data cable, and the Android Bootloader Interface/Google USB driver. Otherwise unlock via Ethernet MicroACS and use `adb reboot fastboot` (fastbootd).
+2. **Stuck on "Searching for accessories..." on first boot** — fresh LineageOS clears Bluetooth pairings. Pair the Jio BLE remote or use a USB mouse/keyboard to finish setup, then install `JioBleMic.apk` + `JioKeyMapper.apk`.
+3. **Blurry display / `wm size` resets on reboot** — use Settings → Display & Sound → Display Resolution (`1080p`/`720p`/`540p`), persisted via `SysExec` + `ram_watch.sh` (`resolution.conf`).
+4. **USB pen drive not detected (NTFS/exFAT)** — SELinux rules for `vold`, `sgdisk`, `fsck_untrusted`, `blkid_untrusted` are included in `jio_stb_optimize/sepolicy.rule`.
+5. **Netflix error `-14` / "not optimised for Netflix"** — `jio_stb_optimize/post-fs-data.sh` resets props (`ro.nrdp.modelgroup=JMSC200A`, `ro.nrdp.validation=ninja_8`, stock fingerprint, `ro.boot.verifiedbootstate=green`, `ro.debuggable=0`).
+6. **"su binary not from Magisk" / boot hang after reboots** — use only official `topjohnwu/Magisk`; avoid conflicting `/system/xbin/su` scripts. Keep `jio_bootloop_protector` installed when experimenting.
+7. **High RAM usage / UI stutter / background adblocker killed** — `jio_stb_optimize` tunes ZRAM/VM (`vm.swappiness=100`), caps cached processes at 6, sets `0.5` animation scales, uses opportunistic Private DNS, and supports Systemless Hosts so RAM cleanup doesn't kill adblocking.
+8. **Cast disappears / Play Store breaks cast (`castauth`) / Miracast lag** — `jio_google_cast_privapp` pins MediaShell v1.68; `sepolicy.rule` + `magiskpolicy --live` fix `wpa_cli` `unix_dgram_socket` sendto; `miracast_wfd_helper.sh` keeps `rtl88x2es` `tpt_mode=0` / `scan_deny=0` idle and switches to `tpt_mode=1` + performance governor only during active Miracast.
+9. **No Settings tile in third-party launchers / white header / unreadable toast** — `FranklinSystemExtras.TvSettingsActivity` provides a `LEANBACK_LAUNCHER` Settings tile; RRO overlays fix header/toast contrast.
+10. **Voice remote mic / Assistant not responding** — `jio_assistant_mic` + `jio_stb_optimize/service.sh` re-apply audio/usage/overlay permissions and Assistant role after boot.
+11. **Downloads pause after screensaver** — `service.sh` disables Doze/App Standby, sets `force_bg_check_on_restricted=false`, locks `wifi_sleep_policy=2`, grants `RUN_ANY_IN_BACKGROUND allow` and Doze whitelists to browsers/downloaders.
+12. **Bluetooth remote won't pair** — `com.jio.remote.btserver` intercepts `PAIRING_REQUEST`; `service.sh` disables it on every boot (`pm enable com.jio.remote.btserver` to re-enable).
+13. **Volume +/- works but no on-screen volume bar** — `service.sh` sets `hdmi_control_volume_control_enabled 0` so AudioService keeps `FLAG_SHOW_UI`.
+
+---
+
+## Building From Source
+
+Requirements: **JDK 8+**, **Android SDK** (`build-tools` + `platforms/android-30+`).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\build_all.ps1
 ```
 
-Optional release signing environment variables:
-- `FRANKLIN_KEYSTORE`
-- `FRANKLIN_KEY_ALIAS`
-- `FRANKLIN_KEY_PASS`
+What it does:
+1. Builds `FranklinSystemExtras.apk` and the 4 RRO overlay APKs.
+2. Copies the APKs into `modules/jio_stb_optimize/system/` (`system_ext/priv-app/FranklinSystemExtras/`, `product/overlay/`).
+3. Copies `boot/bootanimation_60fps.zip` to `modules/jio_stb_optimize/system/media/bootanimation.zip`.
 
-If unset, `build_all.ps1` generates a local gitignored debug keystore in `build\debug.keystore`.
+Optional release signing variables: `FRANKLIN_KEYSTORE`, `FRANKLIN_KEY_ALIAS`, `FRANKLIN_KEY_PASS`. If unset, the script creates a local gitignored debug keystore at `build/debug.keystore`.
 
 ---
 
 ## Credits & Upstream Projects
-- **Bootloader Unlock, MicroACS, Root Pipeline & Base STB Modules:** **[themayankraut / OpenJioSTB-Systemless](https://github.com/themayankraut/OpenJioSTB-Systemless)** (`jio_assistant_mic`, `jio_remote_remapper`, `jio_bt_hires_codecs`)
-- **Initial Jio `JMS` TR-069 Exploit & Root Tools:** **[JFC-Group / Housekeeping-PoC](https://github.com/JFC-Group/Housekeeping-PoC)**
-- **Base LineageOS 18.1 Android TV Firmware (`JMSC200A`):** **[usefulnpc / JMSC200A-lineage-os-tv](https://github.com/usefulnpc/JMSC200A-lineage-os-tv)**
-- **Systemless Root & Hosts:** **[topjohnwu / Magisk](https://github.com/topjohnwu/Magisk)**
-- **Google Apps (ATV 11):** **[LineageOS / MindTheGapps](https://wiki.lineageos.org/gapps/)**
-- **Franklin OS (`nuvio`) UI Inspiration:** **[Massacre80 / franklin-os](https://github.com/Massacre80/franklin-os)**
-- **Base Launcher:** **[Gathin23 / cleanyourtv](https://github.com/Gathin23/cleanyourtv)**
+
+- **Bootloader unlock, MicroACS, root pipeline & base STB modules:** [themayankraut / OpenJioSTB-Systemless](https://github.com/themayankraut/OpenJioSTB-Systemless) (`jio_assistant_mic`, `jio_remote_remapper`, `jio_bt_hires_codecs`)
+- **Initial Jio `JMS` TR-069 exploit & root tools:** [JFC-Group / Housekeeping-PoC](https://github.com/JFC-Group/Housekeeping-PoC)
+- **Base LineageOS 18.1 Android TV firmware (`JMSC200A`):** [usefulnpc / JMSC200A-lineage-os-tv](https://github.com/usefulnpc/JMSC200A-lineage-os-tv)
+- **Systemless root & hosts:** [topjohnwu / Magisk](https://github.com/topjohnwu/Magisk)
+- **Google Apps (ATV 11):** [LineageOS / MindTheGapps](https://wiki.lineageos.org/gapps/)
+- **Franklin OS (`nuvio`) UI inspiration:** [Massacre80 / franklin-os](https://github.com/Massacre80/franklin-os)
+- **Base launcher:** [Gathin23 / cleanyourtv](https://github.com/Gathin23/cleanyourtv)
