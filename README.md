@@ -168,7 +168,18 @@ The stock uboot env passes `hdr_policy=0` (follow sink / always HDR) to the kern
    adb shell 'getprop persist.vendor.sys.hdr.state'                 # expect: 2 (MODE_AUTO)
    adb shell 'settings get global nrdp_platform_capabilities'       # expect: "hdrOutputType":"auto"
    ```
-   To set the userspace HDR mode manually: `adb shell su -c 'setprop persist.vendor.sys.hdr.state 2'` and set `nrdp_platform_capabilities` JSON to `"hdrOutputType":"auto"` while preserving the other fields. If the TV still looks off, also check its HDMI black-level/range setting (Auto/Limited vs Full) and try `echo 444,8bit > /sys/class/amhdmitx/amhdmitx0/attr`.
+   To set the userspace HDR mode manually: `adb shell su -c 'setprop persist.vendor.sys.hdr.state 2'` and set `nrdp_platform_capabilities` JSON to `"hdrOutputType":"auto"` while preserving the other fields. If the TV still looks off, also check its HDMI black-level/range setting (Auto/Limited vs Full). For RGB output use `echo rgb,8bit > /sys/class/amhdmitx/amhdmitx0/attr` (`444,8bit` is YUV 4:4:4, not RGB).
+
+### Washed-out HDR video on monitors that falsely advertise HDR10
+
+Some budget monitors (e.g. Billion 27QHDMIBNN53P) advertise `SMPTE ST 2084: 1` in EDID (`cat /sys/class/amhdmitx/amhdmitx0/hdr_cap`) but cannot display PQ. With `hdr_policy` 0 or 1 the box passes HDR10 through to such a sink, so SDR looks fine but HDR video looks washed out. `jio_stb_optimize/service.sh` now forces HDR→SDR tone mapping on the box at boot (5.4 kernel paths under `/sys/module/aml_media/parameters`):
+
+```bash
+adb shell su -c 'cd /sys/module/aml_media/parameters; echo N > dolby_vision_enable; echo 1 > hdr_mode; echo 1 > force_output; echo 2 > hdr_policy'
+adb shell 'cat /sys/class/amhdmitx/amhdmitx0/hdmi_hdr_status'   # expect: SDR, even during HDR playback
+```
+
+This disables Dolby Vision and HDR10 passthrough. On a real HDR TV, remove that block from `service.sh` (or `echo 1 > hdr_policy; echo 0 > force_output; echo 2 > hdr_mode`) to get HDR10 output again.
 
 ### Google sign-in fails ("There was a problem communicating with Google servers")
 

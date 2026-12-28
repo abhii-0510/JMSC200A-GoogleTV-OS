@@ -74,6 +74,15 @@ cmd appops set com.google.android.katniss SYSTEM_ALERT_WINDOW allow >/dev/null 2
 cmd appops set com.google.android.katniss GET_USAGE_STATS allow >/dev/null 2>&1
 cmd appops set com.google.android.katniss RECORD_AUDIO allow >/dev/null 2>&1
 
+# Force HDR->SDR tone mapping on the box. Many budget monitors advertise HDR10 (ST2084) in EDID but cannot
+# display PQ, so HDR10 passthrough (hdr_policy 0 or 1) looks washed out. hdr_policy=2 + force_output=1 (BT709)
+# makes the VPP convert HDR10/HLG to SDR; hdr_mode=1 forces HDR->SDR. Dolby Vision must be off or it overrides hdr_policy.
+_amp=/sys/module/aml_media/parameters
+echo N > $_amp/dolby_vision_enable 2>/dev/null
+echo 1 > $_amp/hdr_mode 2>/dev/null
+echo 1 > $_amp/force_output 2>/dev/null
+echo 2 > $_amp/hdr_policy 2>/dev/null
+
 # Low-latency Wi-Fi + UDP buffers + CPU/GPU min floors for buttery 60fps UI & Cast
 iw dev wlan0 set power_save off >/dev/null 2>&1
 echo 0 > /proc/net/rtl88x2es/wlan0/en_fwps 2>/dev/null
