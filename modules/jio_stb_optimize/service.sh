@@ -33,9 +33,14 @@ device_config put activity_manager force_bg_check_on_restricted false
 settings put global window_animation_scale 0.5
 settings put global transition_animation_scale 0.5
 settings put global animator_duration_scale 0.5
-settings put global private_dns_mode hostname
-settings put global private_dns_specifier dns.adguard-dns.com
+# Keep Private DNS opportunistic: hardcoding an unreachable DoT host (AdGuard) breaks all DNS and Google sign-in on some networks.
+settings put global private_dns_mode opportunistic
+settings delete global private_dns_specifier >/dev/null 2>&1
 settings put global send_action_app_error 0
+# HDMI CEC volume control makes AudioService strip FLAG_SHOW_UI on TV playback devices, hiding the on-screen volume bar
+settings put global hdmi_control_volume_control_enabled 0
+# Jio remote bridge aborts PAIRING_REQUEST broadcasts for non-Jio devices; keep it disabled so BT remotes can pair
+pm disable-user --user 0 com.jio.remote.btserver >/dev/null 2>&1
 
 # Register firmware screensaver (FranklinDreamService) and disable stay-awake
 settings put secure screensaver_enabled 1
@@ -68,6 +73,15 @@ pm grant com.helper.jioblemic android.permission.RECORD_AUDIO >/dev/null 2>&1
 cmd appops set com.google.android.katniss SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1
 cmd appops set com.google.android.katniss GET_USAGE_STATS allow >/dev/null 2>&1
 cmd appops set com.google.android.katniss RECORD_AUDIO allow >/dev/null 2>&1
+
+# Force HDR->SDR tone mapping on the box. Many budget monitors advertise HDR10 (ST2084) in EDID but cannot
+# display PQ, so HDR10 passthrough (hdr_policy 0 or 1) looks washed out. hdr_policy=2 + force_output=1 (BT709)
+# makes the VPP convert HDR10/HLG to SDR; hdr_mode=1 forces HDR->SDR. Dolby Vision must be off or it overrides hdr_policy.
+_amp=/sys/module/aml_media/parameters
+echo N > $_amp/dolby_vision_enable 2>/dev/null
+echo 1 > $_amp/hdr_mode 2>/dev/null
+echo 1 > $_amp/force_output 2>/dev/null
+echo 2 > $_amp/hdr_policy 2>/dev/null
 
 # Low-latency Wi-Fi + UDP buffers + CPU/GPU min floors for buttery 60fps UI & Cast
 iw dev wlan0 set power_save off >/dev/null 2>&1

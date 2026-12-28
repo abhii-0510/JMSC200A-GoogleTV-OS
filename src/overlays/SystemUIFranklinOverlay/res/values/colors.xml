@@ -7,4 +7,5 @@
     <color name="notification_material_background_color">#FF191A1E</color>
     <color name="recents_tv_card_background_color">#FF202127</color>
     <color name="recents_tv_card_title_text_color">#FFF5F6FA</color>
+    <color name="volume_accent">#FF34D399</color>
 </resources>
