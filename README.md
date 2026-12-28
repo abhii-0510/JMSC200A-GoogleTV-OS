@@ -69,6 +69,13 @@ Full credit to **[themayankraut / OpenJioSTB-Systemless](https://github.com/them
 2. **Stage 1 — Unlock Bootloader & Permissive:** Sets bootloader lock state (`lock=10100000`), `EnableSelinux=permissive`, and enables USB OTG via `CVE-2024-31317` + `bootenv.jar`.
 3. **Stage 2 — Backup Stock Partitions:** Always back up stock `boot<slot>.img`, `bootup.bmp`, and `logo.img` before flashing anything.
 4. **Stage 3 — Magisk Root & Clean Boot Logo:** Patches boot image with Magisk (`KEEPVERITY=true`) and flashes a clean watermark-free bootloader splash (`boot/clean_logo.img` included in this repo).
+   - The `logo` partition alone is not enough: U-Boot also loads `/mnt/vendor/odm_ext/logo_files/bootup.bmp`. Replace both, or the watermark returns on boot:
+     ```bash
+     fastboot flash logo boot/clean_logo.img
+     adb root
+     adb push boot/clean_bootup.bmp /data/local/tmp/bootup.bmp
+     adb shell 'mount -o rw,remount /mnt/vendor/odm_ext && cp /data/local/tmp/bootup.bmp /mnt/vendor/odm_ext/logo_files/bootup.bmp && chmod 644 /mnt/vendor/odm_ext/logo_files/bootup.bmp && sync && mount -o ro,remount /mnt/vendor/odm_ext'
+     ```
 
 ---
 
@@ -136,7 +143,7 @@ Four static RRO overlays under `/product/overlay/`:
 
 ### 3. Boot Experience (`boot/`)
 - **`bootanimation_60fps.zip`**: `720x414 @ 60fps` interpolated Lottie-style Google TV boot animation (`part0`: 120 frames, `part1`: 129 frames, `part2`: 27 frames).
-- **`clean_logo.img` / `clean_bootup.bmp`**: Clean bootloader splash (`logo` partition, watermark removed).
+- **`clean_logo.img` / `clean_bootup.bmp`**: Clean bootloader splash, watermark removed. Flash `clean_logo.img` to the `logo` partition **and** copy `clean_bootup.bmp` to `/mnt/vendor/odm_ext/logo_files/bootup.bmp` (both are read during boot).
 - **`build_60fps_bootanim.py`**: Frame-interpolation and fastoctree quantization generator script.
 
 ---
